@@ -14,9 +14,11 @@ export async function GET(req: Request) {
   const db = adminClient();
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Harare' });
   await db.from('jobs').update({ status: 'closed' }).eq('status', 'live').lt('closes', today);
+  // Attachment directory: pick up new CVs (where people did attachment) and new adverts (who is hiring or taking students).
+  const { data: attachment } = await db.rpc('refresh_attachment_orgs');
 
   // Without a Claude API key the site still closes expired jobs; matching then stays with the office desk.
-  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ today, matching: 'skipped: no ANTHROPIC_API_KEY' });
+  if (!process.env.ANTHROPIC_API_KEY) return NextResponse.json({ today, attachment, matching: 'skipped: no ANTHROPIC_API_KEY' });
 
   const { data: jobs } = await db.from('jobs').select('*').eq('status', 'live');
   // Same rule as the database function candidate_is_matchable: active and open for hire
@@ -55,5 +57,5 @@ export async function GET(req: Request) {
     // One email per job: each application is sent on its own; jobs are never bundled into one email.
     if (a && auto && !platform && job.apply_email && process.env.MAILGUN_API_KEY) { const r = await sendPrepared(a.id); if (r.ok) sent++; }
   }
-  return NextResponse.json({ today, aiCalls: calls, newMatches: matches, autoSent: sent });
+  return NextResponse.json({ today, attachment, aiCalls: calls, newMatches: matches, autoSent: sent });
 }
