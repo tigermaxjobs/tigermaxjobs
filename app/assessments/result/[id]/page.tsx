@@ -22,11 +22,14 @@ export default async function Result({ params, searchParams }: { params: { id: s
   const { data: v } = await db.from('assessment_validation').select('status').eq('test_code', t.code).maybeSingle();
   const sc = a.scores;
   const mins = Math.round((new Date(a.completed_at!).getTime() - new Date(a.started_at).getTime()) / 60000);
+  const { data: att } = t.code === 'preferences' ? await db.from('candidates').select('attachment').eq('user_id', a.user_id).maybeSingle() : { data: null };
+  const attachmentWaiting = !!(att?.attachment as any)?.confirmed_at;
   const entries = Object.entries(sc.dims).sort((x, y) => (t.code === 'interests' || t.code === 'values' ? y[1].value - x[1].value : 0));
 
   return (
     <>
       {searchParams.done && <p className="notice">Finished. Your result is saved to your assessment history.</p>}
+      {attachmentWaiting && <p className="notice"><b>Your attachment organisations are ready.</b> <Link href="/candidate#attachment">See the organisations you can apply to ›</Link></p>}
       <p className="eyebrow"><Link href="/assessments" className="link-arrow" style={{ color: 'inherit' }}>Career Intelligence</Link></p>
       <h1 className="h-lg">{t.name}</h1>
       <p className="muted">Completed {new Date(a.completed_at!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} in {mins} min · version {a.test_version} · {VALIDATION_LABEL[v?.status || 'pilot']}</p>
