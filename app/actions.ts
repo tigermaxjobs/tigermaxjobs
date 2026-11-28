@@ -7,6 +7,7 @@ import { PLANS, PlanKey, CANDIDATE_FEES, type CandidateFeeKey } from '@/lib/plan
 import { paynow, payerEmail, siteUrl } from '@/lib/paynow';
 import { sendPrepared } from '@/lib/apply';
 import { extractCvText } from '@/lib/cvtext';
+import { looksLikeAttachmentLetter, storeLetter } from '@/lib/attachment';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const list = (v: string) => v.split(/\n|;/).map(x => x.trim()).filter(Boolean);
@@ -132,7 +133,10 @@ export async function saveCandidate(f: FormData) {
   let cv_path = existing?.cv_path ?? null;
   let extracted = '';
   const file = f.get('cv') as File | null;
-  if (file && file.size > 0) {
+  // A school attachment letter uploaded in the CV slot is kept as the attachment letter, not as the CV.
+  let letterFile: File | null = null;
+  if (file && file.size > 0 && file.size <= 5 * 1024 * 1024 && looksLikeAttachmentLetter(await extractCvText(file))) letterFile = file;
+  if (file && file.size > 0 && !letterFile) {
     extracted = await extractCvText(file);
     if (file.size > 5 * 1024 * 1024) redirect('/candidate?error=' + encodeURIComponent('CV must be under 5 MB.'));
     const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
@@ -166,6 +170,10 @@ export async function saveCandidate(f: FormData) {
   const res = existing ? await sb.from('candidates').update(row).eq('id', existing.id) : await sb.from('candidates').insert(row);
   if (res.error) redirect('/candidate?error=' + encodeURIComponent(res.error.message));
   revalidatePath('/candidate');
+  if (letterFile) {
+    const { data: saved } = await sb.from('candidates').select('id').eq('user_id', user.id).maybeSingle();
+    if (saved) { await storeLetter(user.id, saved.id, letterFile); redirect('/candidate?letter=1#attachment'); }
+  }
   redirect('/candidate?saved=1');
 }
 
