@@ -4,6 +4,7 @@ import { adminClient } from '@/lib/supabase';
 import { paynowStatus } from '@/lib/paynow';
 import { bankLines, dateLabel, priceLabel, STATUS_LABEL, PROOF_WHATSAPP, PROOF_WHATSAPP_LINK } from '@/lib/workshops';
 import PrintButton from './print';
+import AutoRefresh from '@/lib/interaction/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your registration — Tigermax Jobs', robots: { index: false } };
@@ -32,12 +33,12 @@ export default async function Ticket({ params, searchParams }: { params: { ref: 
 
   return (
     <>
-      {searchParams.new && !unpaid && <p className="notice">You are registered. Save this page: it is your ticket.</p>}
-      {searchParams.new && unpaid && <p className="notice">Registration saved. Your invoice is below. Your seat is confirmed once payment is received.</p>}
-      {searchParams.again && <p className="notice">You had already registered for this event with this email. Here is your registration.</p>}
-      {searchParams.paid && unpaid && <p className="notice">We have not received confirmation from Paynow yet. If you completed the payment, refresh this page in a minute.</p>}
-      {searchParams.nopaynow && <p className="notice">Online payment is being set up. Please pay by EcoCash using the details below and WhatsApp your proof of payment to +263 77 133 1008.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.new && !unpaid && <p className="notice" data-flash="ok" role="status">You are registered. Save this page: it is your ticket.</p>}
+      {searchParams.new && unpaid && <p className="notice" data-flash="ok" role="status">Registration saved. Your invoice is below. Your seat is confirmed once payment is received.</p>}
+      {searchParams.again && <p className="notice" data-flash="info" role="status">You had already registered for this event with this email. Here is your registration.</p>}
+      {searchParams.paid && unpaid && <div className="notice" data-flash="info" role="status"><p style={{ margin: '0 0 6px' }}>We have not received confirmation from Paynow yet. If you approved the payment, this page updates by itself when Paynow confirms it.</p><AutoRefresh what="payment" /></div>}
+      {searchParams.nopaynow && <p className="notice" data-flash="info" role="status">Online payment is being set up. Please pay by EcoCash using the details below and WhatsApp your proof of payment to +263 77 133 1008.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
 
       <div className="card invoice">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>

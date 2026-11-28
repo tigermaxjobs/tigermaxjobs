@@ -4,6 +4,8 @@ import { userClient } from '@/lib/supabase';
 import { dateLabel, priceLabel, isPast, isOnline, totalMinutes, type Workshop, type Field } from '@/lib/workshops';
 import { currentUser } from '@/lib/supabase';
 import { registerWorkshop } from '../actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,11 +63,11 @@ export default async function EventPage({ params, searchParams }: { params: { sl
 
         <div className="card" id="register">
           <h2 style={{ marginTop: 0 }}>Register</h2>
-          {searchParams.error && <p className="notice">{searchParams.error}</p>}
+          {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
           {on && !user && <p className="notice"><b>Recommended:</b> <Link href={`/login?as=candidate&next=/workshops/${w.slug}`}>sign in or create a free account</Link> first, so your progress is saved to your dashboard. Without an account you study through the private link we give you after registering.</p>}
           {on && user && <p className="muted">Signed in as {user.email}. Your progress will be saved to your account.</p>}
           {closed ? <p className="muted">{isPast(w) ? 'This event has taken place.' : 'This event is fully booked.'}</p> : (
-            <form action={registerWorkshop} className="stack">
+            <ActionForm action={registerWorkshop} className="stack" name="register" warnUnsaved>
               <input type="hidden" name="slug" value={w.slug} />
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden style={{ position: 'absolute', left: -9999, width: 1, height: 1 }} />
               <label>Full name<input name="full_name" required autoComplete="name" /></label>
@@ -85,9 +87,9 @@ export default async function EventPage({ params, searchParams }: { params: { sl
                   {hasMember && <p className="muted" style={{ margin: 0 }}>If your email matches a registered candidate, there is nothing to pay.</p>}
                 </fieldset>
               )}
-              <button className="gold">{price > 0 ? `Register · ${priceLabel(price)}` : on ? 'Register and start, free' : 'Register, free'}</button>
+              <SubmitButton pending="Registering…" className="gold">{price > 0 ? `Register · ${priceLabel(price)}` : on ? 'Register and start, free' : 'Register, free'}</SubmitButton>
               <span className="muted">{on ? 'You start the course as soon as you are registered (paid courses: once payment is confirmed).' : 'No account needed.'} We use your details only for this {on ? 'course' : 'event'}. See our <Link href="/privacy">privacy notice</Link>.</span>
-            </form>
+            </ActionForm>
           )}
         </div>
       </div>

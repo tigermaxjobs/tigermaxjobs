@@ -4,6 +4,8 @@ import { currentUser, adminClient } from '@/lib/supabase';
 import { TESTS, VALIDATION_LABEL } from '@/lib/assessments/catalog';
 import { computeStats, MIN_N, MIN_ALPHA } from '@/lib/assessments/stats';
 import { staffMarkOrder, staffValidation, staffExtraTime, staffEvidence, staffGrant } from '@/app/assessments/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +31,8 @@ export default async function OfficeAssessments({ searchParams }: { searchParams
 
   return (
     <>
-      {searchParams.saved && <p className="notice">Saved.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.saved && <p className="notice" data-flash="ok" role="status">Saved.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
       <p className="eyebrow"><Link href="/admin" className="link-arrow" style={{ color: 'inherit' }}>Office</Link></p>
       <h1>Career Intelligence</h1>
       <div className="stats" style={{ margin: '12px 0 24px' }}>
@@ -46,10 +48,10 @@ export default async function OfficeAssessments({ searchParams }: { searchParams
           <td>{nameOf[o.user_id] || (o.employer_id ? 'Employer' : '-')}</td>
           <td className="muted">{(o.items as any[]).map(i => `${i.qty || 1} × ${i.label}`).join('; ')}</td>
           <td>US${Number(o.amount).toFixed(2)}</td>
-          <td><form action={staffMarkOrder} className="row"><input type="hidden" name="id" value={o.id} />
+          <td><ActionForm action={staffMarkOrder} className="row"><input type="hidden" name="id" value={o.id} />
             <select name="via" style={{ width: 'auto', padding: '6px 8px' }}><option value="ecocash">EcoCash</option><option value="bank">Bank</option><option value="cash">Cash</option></select>
-            <button className="sm">Mark paid &amp; release</button></form>
-            <form action={staffMarkOrder} style={{ marginTop: 6 }}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="action" value="cancel" /><button className="ghost sm">Cancel</button></form></td>
+            <SubmitButton pending="Releasing…" confirm={{ title: 'Mark this order as paid?', body: 'This releases the tests or seats to the buyer straight away. Only do this once the money has been received.', confirmLabel: 'Mark paid and release' }} className="sm">Mark paid &amp; release</SubmitButton></ActionForm>
+            <ActionForm action={staffMarkOrder} style={{ marginTop: 6 }}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="action" value="cancel" /><SubmitButton pending="Cancelling…" confirm={{ title: 'Cancel this order?', body: 'The buyer will have to place a new order.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order', danger: true }} className="ghost sm">Cancel</SubmitButton></ActionForm></td>
         </tr>)}
         {!due.length && <tr><td colSpan={5} className="muted">Nothing awaiting payment.</td></tr>}
       </tbody></table></div>
@@ -70,14 +72,14 @@ export default async function OfficeAssessments({ searchParams }: { searchParams
             {s.items.length > 0 && <details><summary style={{ fontSize: 14 }}>Item analysis ({s.items.length} items)</summary>
               <div className="mini">{s.items.map(i => <div key={i.id} className="ln"><span className="mono">{i.id}</span><span>p = {i.p} · r(it) = {i.rit} · n = {i.n}{i.n >= 20 && (i.rit < 0.15 || i.p <= 0.1 || i.p >= 0.95) ? ' · review' : ''}</span></div>)}</div></details>}
             {s.fairness && <p className="muted" style={{ marginBottom: 8 }}>Group check: {s.fairness.groups}{s.fairness.ratio !== null ? `, top-band ratio ${s.fairness.ratio}` : ''}. {s.fairness.note}.</p>}
-            <form action={staffValidation} className="stack">
+            <ActionForm action={staffValidation} className="stack">
               <input type="hidden" name="code" value={s.code} />
               <div className="grid2">
                 <label>Status<select name="status" defaultValue={status}><option value="pilot">{VALIDATION_LABEL.pilot}</option><option value="reliability">{VALIDATION_LABEL.reliability}</option><option value="validated">{VALIDATION_LABEL.validated}</option></select></label>
                 <label>Supporting study (required to leave pilot)<input name="evidence" defaultValue={v?.evidence || ''} placeholder="e.g. N=312, alpha .74–.82, Nov 2027, reviewed by …" /></label>
               </div>
-              <button className="ghost sm" style={{ justifySelf: 'start' }}>Save status</button>
-            </form>
+              <SubmitButton pending="Saving…" className="ghost sm" style={{ justifySelf: 'start' }}>Save status</SubmitButton>
+            </ActionForm>
           </div>
         );
       })}
@@ -87,28 +89,28 @@ export default async function OfficeAssessments({ searchParams }: { searchParams
         {(ev || []).map((e: any) => <tr key={e.id}>
           <td><b>{nameOf[e.user_id] || e.user_id}</b><div className="muted">{e.competency} · self-rated {e.self_rating}/4</div></td>
           <td className="muted">{e.evidence}{e.evidence_url && <div><a href={e.evidence_url} target="_blank" rel="noreferrer noopener">{e.evidence_url}</a></div>}</td>
-          <td><form action={staffEvidence} className="stack"><input type="hidden" name="id" value={e.id} /><input name="note" placeholder="Note (optional)" />
-            <div className="row"><button name="status" value="verified" className="sm">Verified</button><button name="status" value="not_verified" className="ghost sm">Not verified</button></div></form></td>
+          <td><ActionForm action={staffEvidence} className="stack"><input type="hidden" name="id" value={e.id} /><input name="note" placeholder="Note (optional)" />
+            <div className="row"><SubmitButton pending="Saving…" name="status" value="verified" className="sm">Verified</SubmitButton><SubmitButton pending="Saving…" name="status" value="not_verified" className="ghost sm">Not verified</SubmitButton></div></ActionForm></td>
         </tr>)}
         {!(ev || []).length && <tr><td className="muted">Nothing to review.</td></tr>}
       </tbody></table></div>
 
       <div className="grid2">
-        <form action={staffExtraTime} className="card stack" id="access">
+        <ActionForm action={staffExtraTime} className="card stack" id="access" resetOnSuccess>
           <h3 style={{ margin: 0 }}>Extra time (accessibility)</h3>
           <p className="muted" style={{ margin: 0 }}>Agreed accommodations for disability or other needs. Applies to the candidate&apos;s next sittings.</p>
           <label>Candidate email<input name="email" type="email" required /></label>
           <label>Extra time %<input name="pct" type="number" min={0} max={100} defaultValue={25} /></label>
-          <button className="sm">Save</button>
+          <SubmitButton pending="Saving…" className="sm">Save</SubmitButton>
           {extra.length > 0 && <div className="mini">{extra.map((c: any) => <div key={c.user_id} className="ln"><span>{c.full_name}</span><span>+{c.assessment_extra_time_pct}%</span></div>)}</div>}
-        </form>
-        <form action={staffGrant} className="card stack" id="grant">
+        </ActionForm>
+        <ActionForm action={staffGrant} className="card stack" id="grant" resetOnSuccess>
           <h3 style={{ margin: 0 }}>Grant a free sitting or certificate</h3>
           <p className="muted" style={{ margin: 0 }}>For a technical failure, a disputed timeout or a sponsored candidate.</p>
           <label>Candidate email<input name="email" type="email" required /></label>
           <label>Item<select name="item">{TESTS.filter(t => t.price > 0).map(t => <option key={t.code} value={t.code}>{t.name}</option>)}<option value="certificate">5-star certificate</option></select></label>
-          <button className="sm">Grant</button>
-        </form>
+          <SubmitButton pending="Granting…" className="sm">Grant</SubmitButton>
+        </ActionForm>
       </div>
 
       <h2>Recent certificates</h2>

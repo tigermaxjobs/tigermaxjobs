@@ -3,6 +3,8 @@ import { adminClient } from '@/lib/supabase';
 import SubmitButton from '@/lib/submit-button';
 import { FIELDS, MAX_SUGGESTIONS, PREFERENCES_TEST, buildSuggestions, loadPrefs, type LetterDetails } from '@/lib/attachment';
 import { uploadAttachmentLetter, saveAttachmentDetails, findOrganisations, setAttachmentStatus } from './attachment-actions';
+import ActionForm from '@/lib/interaction/action-form';
+import FileField from '@/lib/interaction/file-field';
 
 const STEPS: [string, string][] = [['suggested', 'Not applied'], ['applied', 'Applied'], ['response', 'Response'], ['placed', 'Placed']];
 
@@ -25,11 +27,11 @@ export default async function AttachmentSection({ userId, candidate, searchParam
   return (
     <>
       <h2 id="attachment">Attachment placement</h2>
-      {searchParams.letter === '1' && <p className="notice">We have read your attachment letter. Check the details below and confirm them.</p>}
-      {searchParams.letter === '0' && <p className="notice">That document does not look like an attachment letter from a school, college or university. Please upload the letter your institution gave you.</p>}
-      {searchParams.details && <p className="notice">Your attachment details are saved.</p>}
-      {searchParams.found && <p className="notice">{Number(searchParams.found) > 0 ? `We found ${searchParams.found} organisation${searchParams.found === '1' ? '' : 's'} for you.` : 'There are no new organisations for your field this month. We add more every day, so check again soon.'}</p>}
-      {searchParams.progress && <p className="notice">Your progress is saved.</p>}
+      {searchParams.letter === '1' && <p className="notice" data-flash="ok" role="status">We have read your attachment letter. Check the details below and confirm them.</p>}
+      {searchParams.letter === '0' && <p className="notice" data-flash="error" role="alert">That document does not look like an attachment letter from a school, college or university. Please upload the letter your institution gave you.</p>}
+      {searchParams.details && <p className="notice" data-flash="ok" role="status">Your attachment details are saved.</p>}
+      {searchParams.found && <p className="notice" data-flash={Number(searchParams.found) > 0 ? 'ok' : 'info'} role="status">{Number(searchParams.found) > 0 ? `We found ${searchParams.found} organisation${searchParams.found === '1' ? '' : 's'} for you.` : 'There are no new organisations for your field this month. We add more every day, so check again soon.'}</p>}
+      {searchParams.progress && <p className="notice" data-flash="ok" role="status">Your progress is saved.</p>}
 
       <div className="card stack">
         <div className="row" style={{ gap: 6 }}>
@@ -41,15 +43,15 @@ export default async function AttachmentSection({ userId, candidate, searchParam
           <p style={{ margin: 0 }}><b>Looking for attachment?</b> Upload the letter from your school, college or university. We will show you organisations you can apply to, including ones that are not advertising, and prepare an application letter for each one. This service is free.</p>
           {!candidate
             ? <p className="muted" style={{ margin: 0 }}>First save <a href="#cv">your CV profile</a> below, then come back here to upload your letter.</p>
-            : <form action={uploadAttachmentLetter} className="stack">
+            : <ActionForm action={uploadAttachmentLetter} className="stack">
                 <label>Attachment letter from your institution (PDF, Word or a clear photo, max 5 MB)
-                  <input type="file" name="letter" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" required />
+                  <FileField name="letter" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" maxMB={5} required what="letter" />
                 </label>
-                <SubmitButton className="gold" label="Upload my letter" pending="Reading your letter…" />
-              </form>}
+                <SubmitButton className="gold" label="Upload my letter" pending="Uploading and reading your letter…" />
+              </ActionForm>}
         </>}
 
-        {step === 2 && a && <form action={saveAttachmentDetails} className="stack">
+        {step === 2 && a && <ActionForm action={saveAttachmentDetails} className="stack" name="attachment-details" warnUnsaved>
           <p style={{ margin: 0 }}>{a.read_by === 'ai' ? 'This is what we read from your letter. Correct anything that is wrong, then confirm.' : 'Please enter the details from your letter, then confirm.'}</p>
           <div className="grid2">
             <label>Institution<input name="institution" defaultValue={a.institution} required /></label>
@@ -67,7 +69,7 @@ export default async function AttachmentSection({ userId, candidate, searchParam
           </div>
           <div className="row"><SubmitButton className="gold" label="Confirm my details" pending="Saving…" />
             <span className="muted">Wrong document? <Link href="/candidate?replace=attachment#attachment">Upload a different letter</Link></span></div>
-        </form>}
+        </ActionForm>}
 
         {step >= 3 && a && <p className="muted" style={{ margin: 0 }}>
           <b>{a.programme}</b>, {a.institution}{a.start ? ` · starts ${a.start}` : ''}{a.duration ? ` · ${a.duration}` : ''} · <Link href="/candidate?edit=attachment#attachment">Change my details</Link>
@@ -94,17 +96,18 @@ export default async function AttachmentSection({ userId, candidate, searchParam
                 </div>
                 <Link className="btn ghost sm" href={`/candidate/attachment/letter/${r.id}`}>Application letter</Link>
               </div>
-              <form action={setAttachmentStatus} className="row" style={{ gap: 6, marginTop: 8 }}>
+              <ActionForm action={setAttachmentStatus} className="row" style={{ gap: 6, marginTop: 8 }}>
                 <input type="hidden" name="id" value={r.id} />
-                {STEPS.map(([v, l], i) => <button key={v} name="status" value={v} className={i <= at ? 'gold sm' : 'ghost sm'}>{l}</button>)}
-                <button name="status" value="not_interested" className="ghost sm">Remove</button>
-              </form>
+                {STEPS.map(([v, l], i) => <SubmitButton key={v} name="status" value={v} className={i <= at ? 'gold sm' : 'ghost sm'} pending="Saving…"
+                  confirm={v === 'placed' && r.status !== 'placed' ? { title: 'Mark as placed?', body: 'Congratulations. Once you are placed we stop suggesting new organisations.', confirmLabel: 'Yes, I am placed' } : undefined}>{l}</SubmitButton>)}
+                <SubmitButton pending="Removing…" confirm={{ title: 'Remove this organisation?', body: 'It leaves your list to make room for another one.', confirmLabel: 'Remove', danger: true }} name="status" value="not_interested" className="ghost sm">Remove</SubmitButton>
+              </ActionForm>
             </div>;
           })}
-          {!placed && list.length < MAX_SUGGESTIONS && <form action={findOrganisations} className="row">
-            <SubmitButton className="gold" label={list.length ? 'Find more organisations' : 'Check again'} pending="Searching…" />
+          {!placed && list.length < MAX_SUGGESTIONS && <ActionForm action={findOrganisations} className="row">
+            <SubmitButton className="gold" label={list.length ? 'Find more organisations' : 'Check again'} pending="Searching for organisations…" />
             <span className="muted">Up to {MAX_SUGGESTIONS} at a time. Remove any that do not suit you to make room for others.</span>
-          </form>}
+          </ActionForm>}
           {placed && <p className="notice" style={{ margin: 0 }}>Congratulations on your placement. We have stopped suggesting new organisations.</p>}
         </>}
       </div>

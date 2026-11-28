@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { signIn } from '@/app/actions';
 import { currentUser } from '@/lib/supabase';
 import SubmitButton from '@/lib/submit-button';
+import ActionForm from '@/lib/interaction/action-form';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Sign in — Tigermax Jobs' };
@@ -27,16 +28,16 @@ export default async function Login({ searchParams }: { searchParams: P }) {
         <p className="eyebrow">{role === 'employer' ? 'For employers' : 'Welcome back'}</p>
         <h1 className="h-lg">Sign in.</h1>
       </div>
-      {searchParams.exists && <p className="notice">This email already has a Tigermax account. Sign in below, or <Link href={`/forgot-password${q({ email: searchParams.email || '' })}`}>reset your password</Link> if you have forgotten it.</p>}
-      {searchParams.pw && <p className="notice">Your password has been changed. Sign in with your new password.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
-      <form action={signIn} className="card stack">
+      {searchParams.exists && <p className="notice" data-flash="info" role="status">This email already has a Tigermax account. Sign in below, or <Link href={`/forgot-password${q({ email: searchParams.email || '' })}`}>reset your password</Link> if you have forgotten it.</p>}
+      {searchParams.pw && <p className="notice" data-flash="ok" role="status">Your password has been changed. Sign in with your new password.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
+      <ActionForm action={signIn} className="card stack">
         {next && <input type="hidden" name="next" value={next} />}
         <label>Email<input name="email" type="email" autoComplete="email" defaultValue={searchParams.email || ''} required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         <SubmitButton className="gold" label="Sign in" pending="Signing in…" />
         <p style={{ margin: 0, textAlign: 'right' }}><Link href={`/forgot-password${q()}`}>Forgot password?</Link></p>
-      </form>
+      </ActionForm>
       <div className="card center">
         <p style={{ margin: '0 0 10px' }}>New to Tigermax Jobs?</p>
         <Link className="btn ghost" href={`/signup${q()}`}>Create a free account</Link>

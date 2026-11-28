@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { adminClient, currentUser } from '@/lib/supabase';
 import { canLearn, type Module } from '@/lib/workshops';
 import { toggleModule, claimRegistration } from '../../actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your online workshop — Tigermax Jobs', robots: { index: false } };
@@ -23,8 +25,8 @@ export default async function Learn({ params, searchParams }: { params: { ref: s
 
   return (
     <>
-      {searchParams.new && <p className="notice">You are registered. Start below. Bookmark this page: it is your private link to the course.</p>}
-      {searchParams.claimed && <p className="notice">This course is now saved to your account.</p>}
+      {searchParams.new && <p className="notice" data-flash="ok" role="status">You are registered. Start below. Bookmark this page: it is your private link to the course.</p>}
+      {searchParams.claimed && <p className="notice" data-flash="ok" role="status">This course is now saved to your account.</p>}
       <p className="eyebrow"><Link href="/workshops" className="link-arrow" style={{ color: 'inherit' }}>Workshops</Link></p>
       <h1 className="h-lg">{w.title}</h1>
       <p className="lead">Online and self-paced. Work through each module and tick it off; your progress is saved.</p>
@@ -38,7 +40,7 @@ export default async function Learn({ params, searchParams }: { params: { ref: s
           ? <p style={{ marginBottom: 0 }}>Well done, you completed this course on {new Date(r.completed_at).toLocaleDateString('en-GB')}. Next step: <Link href="/assessments">take the Career Intelligence tests</Link> to see which roles fit you.</p>
           : nextUp && <p className="muted" style={{ marginBottom: 0 }}>Next: <a href={`#${nextUp.id}`}>{nextUp.title}</a></p>}
         {!user && <p className="muted" style={{ marginBottom: 0 }}><Link href={`/login?as=candidate&next=/workshops/learn/${r.reference}`}>Sign in</Link> to keep this course on your dashboard. Without an account, use this page&apos;s link to come back.</p>}
-        {user && !r.user_id && <form action={claimRegistration} style={{ marginTop: 10 }}><input type="hidden" name="ref" value={r.reference} /><button className="ghost sm">Save this course to my account</button></form>}
+        {user && !r.user_id && <ActionForm action={claimRegistration} style={{ marginTop: 10 }}><input type="hidden" name="ref" value={r.reference} /><SubmitButton pending="Saving…" className="ghost sm">Save this course to my account</SubmitButton></ActionForm>}
       </div>
 
       {mods.map((m, i) => {
@@ -50,12 +52,12 @@ export default async function Learn({ params, searchParams }: { params: { ref: s
               <span className={isDone ? 'tag gold' : 'tag'}>{isDone ? 'Done' : m.minutes ? `${m.minutes} min` : 'To do'}</span>
             </div>
             {(m.body || '').split(/\n\s*\n/).map((p, j) => <p key={j}>{p}</p>)}
-            <form action={toggleModule} className="row">
+            <ActionForm action={toggleModule} className="row">
               <input type="hidden" name="ref" value={r.reference} /><input type="hidden" name="module" value={m.id} />
               <input type="hidden" name="done" value={isDone ? '0' : '1'} />
-              {isDone ? <button className="ghost sm">Mark as not done</button>
-                : <button className="gold sm">{m.check ? `✓ ${m.check}` : 'Mark as done'}</button>}
-            </form>
+              {isDone ? <SubmitButton pending="Saving…" className="ghost sm">Mark as not done</SubmitButton>
+                : <SubmitButton pending="Saving…" className="gold sm">{m.check ? `✓ ${m.check}` : 'Mark as done'}</SubmitButton>}
+            </ActionForm>
           </section>
         );
       })}

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { signUp } from '@/app/actions';
 import { currentUser } from '@/lib/supabase';
 import SubmitButton from '@/lib/submit-button';
+import ActionForm from '@/lib/interaction/action-form';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Create your account — Tigermax Jobs' };
@@ -26,8 +27,8 @@ export default async function Signup({ searchParams }: { searchParams: { as?: st
           ? 'Create your company account, get verified, and start receiving matched candidates.'
           : 'Add your CV once and we start matching you to jobs tomorrow morning.'}</p>
       </div>
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
-      <form action={signUp} className="card stack">
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
+      <ActionForm action={signUp} className="card stack">
         {next && <input type="hidden" name="next" value={next} />}
         <label>I am
           <select name="role" defaultValue={role}>
@@ -45,7 +46,7 @@ export default async function Signup({ searchParams }: { searchParams: { as?: st
         </label>
         <SubmitButton className="gold" label="Create account" pending="Creating your account…" />
         <p className="muted" style={{ margin: 0 }}>By joining you agree to our <Link href="/privacy">privacy notice</Link>.</p>
-      </form>
+      </ActionForm>
       <div className="card center">
         <p style={{ margin: '0 0 10px' }}>Already have an account?</p>
         <Link className="btn ghost" href={`/login${q ? `?${q}` : ''}`}>Sign in</Link>

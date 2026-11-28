@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { adminClient, currentUser } from '@/lib/supabase';
+import { done, fail, dbError, cameFrom } from '@/lib/flash';
 import { newReference, newInvoiceNo, type Workshop, type Field } from '@/lib/workshops';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -74,12 +75,14 @@ export async function toggleModule(f: FormData) {
   done ? set.add(mod) : set.delete(mod);
   const completed = all.filter(id => set.has(id));
   const { user } = await currentUser();
-  await db.from('workshop_registrations').update({
+  const { error } = await db.from('workshop_registrations').update({
     completed_modules: completed,
     started_at: r.started_at || new Date().toISOString(),
     completed_at: completed.length === all.length ? new Date().toISOString() : null,
     ...(user && !r.user_id ? { user_id: user.id } : {}),
   }).eq('id', r.id);
+  if (error) fail(`/workshops/learn/${ref}#${mod}`, dbError('save your progress'));
+  revalidatePath(`/workshops/learn/${ref}`);
   const next = all[all.indexOf(mod) + 1];
   redirect(`/workshops/learn/${ref}${done && next ? `#${next}` : `#${mod}`}`);
 }
@@ -89,7 +92,9 @@ export async function claimRegistration(f: FormData) {
   const { user } = await currentUser();
   const ref = s(f, 'ref');
   if (!user) redirect(`/login?as=candidate`);
-  await adminClient().from('workshop_registrations').update({ user_id: user.id }).eq('reference', ref).is('user_id', null);
+  const { data: changed, error } = await adminClient().from('workshop_registrations').update({ user_id: user.id }).eq('reference', ref).is('user_id', null).select('id');
+  if (error) fail(`/workshops/learn/${ref}`, dbError('save this course to your account'));
+  if (!changed?.length) fail(`/workshops/learn/${ref}`, 'This course is already saved to an account.');
   redirect(`/workshops/learn/${ref}?claimed=1`);
 }
 
@@ -107,8 +112,11 @@ export async function markRegistration(f: FormData) {
     : action === 'cancel' ? { status: 'cancelled' }
     : action === 'attended' ? { attended: true }
     : {};
-  if (Object.keys(patch).length) await adminClient().from('workshop_registrations').update(patch).eq('id', id);
+  if (!Object.keys(patch).length) fail(cameFrom('/admin/workshops'), 'Unknown action. Nothing was changed.');
+  const { data: changed, error } = await adminClient().from('workshop_registrations').update(patch).eq('id', id).select('id');
+  if (error || !changed?.length) fail(cameFrom('/admin/workshops'), dbError('update that registration'));
   revalidatePath('/admin/workshops');
+  done(cameFrom('/admin/workshops'), action === 'paid' ? 'Registration marked as paid.' : action === 'cancel' ? 'Registration cancelled.' : 'Attendee checked in.');
 }
 
 export async function saveWorkshop(f: FormData) {

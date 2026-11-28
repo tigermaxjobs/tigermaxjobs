@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { currentUser } from '@/lib/supabase';
 import { saveEmployer, postJob } from '@/app/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,8 +15,9 @@ export default async function Employer({ searchParams }: { searchParams: Record<
   const { data: jobs } = e ? await sb.from('jobs').select('id,title,status,closes,applications(count)').eq('employer_id', e.id).order('created_at', { ascending: false }) : { data: [] as any[] };
   return (
     <>
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
-      {searchParams.posted && <p className="notice">Your job is live.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
+      {searchParams.posted && <p className="notice" data-flash="ok" role="status">Your job is live.</p>}
+      {searchParams.saved && <p className="notice" data-flash="ok" role="status">Your company profile is saved.</p>}
       {e && !e.verified && <p className="notice">Your company is awaiting verification by Tigermax. Jobs go live once you are verified and have a paid listing.</p>}
       {e && <p className="muted">Listings available: <b>{e.listing_credits}</b> · Plan: {e.plan}{e.managed_service ? ' · Tigermax manages your shortlisting and interviews' : ''} · <Link href="/employer/billing">Buy listings or services</Link></p>}
 
@@ -26,7 +29,7 @@ export default async function Employer({ searchParams }: { searchParams: Record<
         </tbody></table></div>
 
         <h2>Post a job</h2>
-        <form action={postJob} className="card stack">
+        <ActionForm action={postJob} className="card stack" name="post-job" warnUnsaved resetOnSuccess>
           <div className="grid2">
             <label>Job title<input name="title" required /></label>
             <label>Location<input name="location" placeholder="Harare" /></label>
@@ -38,12 +41,12 @@ export default async function Employer({ searchParams }: { searchParams: Record<
           <label>Summary of the role<textarea name="summary" required /></label>
           <label>Requirements (one per line)<textarea name="requirements" /></label>
           <label>Documents applicants must submit (one per line)<textarea name="documents" defaultValue={'CV\nApplication letter'} /></label>
-          <button className="gold">Publish job</button>
-        </form>
+          <SubmitButton pending="Publishing job…" className="gold">Publish job</SubmitButton>
+        </ActionForm>
       </>}
 
       <h2>Company profile</h2>
-      <form action={saveEmployer} className="card stack">
+      <ActionForm action={saveEmployer} className="card stack" name="company" warnUnsaved>
         <div className="grid2">
           <label>Company name<input name="name" defaultValue={e?.name ?? ''} required /></label>
           <label>Registration number<input name="reg_number" defaultValue={e?.reg_number ?? ''} /></label>
@@ -52,8 +55,8 @@ export default async function Employer({ searchParams }: { searchParams: Record<
           <label>Contact phone<input name="contact_phone" defaultValue={e?.contact_phone ?? ''} /></label>
           <label>Physical address<input name="address" defaultValue={e?.address ?? ''} /></label>
         </div>
-        <button>Save company profile</button>
-      </form>
+        <SubmitButton pending="Saving changes…">Save company profile</SubmitButton>
+      </ActionForm>
     </>
   );
 }

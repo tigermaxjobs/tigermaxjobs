@@ -28,7 +28,7 @@ export default async function Result({ params, searchParams }: { params: { id: s
 
   return (
     <>
-      {searchParams.done && <p className="notice">Finished. Your result is saved to your assessment history.</p>}
+      {searchParams.done && <p className="notice" data-flash="ok" role="status">Finished. Your result is saved to your assessment history.</p>}
       {attachmentWaiting && <p className="notice"><b>Your attachment organisations are ready.</b> <Link href="/candidate#attachment">See the organisations you can apply to ›</Link></p>}
       <p className="eyebrow"><Link href="/assessments" className="link-arrow" style={{ color: 'inherit' }}>Career Intelligence</Link></p>
       <h1 className="h-lg">{t.name}</h1>

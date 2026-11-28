@@ -6,6 +6,8 @@ import { nextItem, totalItems, scaleFor } from '@/lib/assessments/scoring';
 import { availableCredits, type Attempt } from '@/lib/assessments/server';
 import { answer, startTest, buy } from '../../actions';
 import Timer from './timer';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Assessment in progress — Tigermax Jobs', robots: { index: false } };
@@ -35,13 +37,13 @@ export default async function Take({ params }: { params: { id: string } }) {
         <p className="lead">You answered {answered} of {total} questions before the {Math.round(a.time_limit_s / 60)}-minute limit. Unfinished sittings are not scored, so no result was recorded.</p>
         <div className="card stack">
           {t.price === 0 || have ? (
-            <form action={startTest}><input type="hidden" name="code" value={t.code} /><button className="gold">Start a new sitting now</button></form>
+            <ActionForm action={startTest}><input type="hidden" name="code" value={t.code} /><SubmitButton pending="Starting your test…" className="gold">Start a new sitting now</SubmitButton></ActionForm>
           ) : (
-            <form action={buy} className="stack">
+            <ActionForm action={buy} className="stack">
               <input type="hidden" name="test" value={t.code} /><input type="hidden" name="pay_option" value="paynow" />
               <p style={{ margin: 0 }}>A new sitting costs <b>{money(t.price)}</b>. Before you start again, set aside {t.minutes} uninterrupted minutes.</p>
-              <button className="gold">Pay {money(t.price)} for another sitting</button>
-            </form>
+              <SubmitButton pending="Preparing your order…" className="gold">Pay {money(t.price)} for another sitting</SubmitButton>
+            </ActionForm>
           )}
           <p className="muted" style={{ margin: 0 }}>Need more time because of a disability or another reason? WhatsApp the office on +263 77 133 1008 before your next sitting; extra time can be added to your account.</p>
           <Link href="/assessments" className="link-arrow">Back to all tests</Link>
@@ -63,7 +65,7 @@ export default async function Take({ params }: { params: { id: string } }) {
       </div>
       <div className="bar-track" aria-hidden><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
 
-      <form action={answer} className="card stack q" key={id}>
+      <ActionForm action={answer} className="card stack q" key={id}>
         <input type="hidden" name="attempt" value={a.id} /><input type="hidden" name="item" value={id} />
         {item.type === 'likert' && <>
           <h2 className="qtext">{item.text}</h2>
@@ -86,9 +88,9 @@ export default async function Take({ params }: { params: { id: string } }) {
         </>}
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="muted">Answers cannot be changed after you continue.</span>
-          <button className="gold">{answered + 1 === total ? 'Finish' : 'Next ›'}</button>
+          <SubmitButton pending="Saving your answer…" className="gold">{answered + 1 === total ? 'Finish' : 'Next ›'}</SubmitButton>
         </div>
-      </form>
+      </ActionForm>
       <p className="muted">The timer keeps running if you leave this page. If time runs out before you finish, this sitting is not scored{t.price ? ` and a new one costs ${money(t.price)}` : ''}.</p>
     </div>
   );

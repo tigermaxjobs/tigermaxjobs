@@ -344,3 +344,75 @@ fieldset.payopts legend { font-size: 14px; font-weight: 600; padding: 0 6px; }
 button.busy, button:disabled { opacity: .8; cursor: progress; }
 .spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Interaction system: status, toasts, dialogs, progress, skeletons (lib/interaction) ── */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+button.busy, button[aria-busy="true"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+button:disabled:not(.busy) { opacity: .55; cursor: not-allowed; }
+button.danger, .btn.danger { background: #b3261e; color: #fff; font-weight: 600; }
+button.danger:hover, .btn.danger:hover { background: #8f1d17; }
+form[aria-busy="true"] input, form[aria-busy="true"] select, form[aria-busy="true"] textarea { opacity: .75; }
+.notice[data-flash="error"] { background: #fdecea; border-color: #f1b0aa; color: #7a1b14; }
+.notice[data-flash="ok"] { background: #e8f5ec; border-color: #a9d8b6; color: #14532d; }
+@media (prefers-color-scheme: dark) {
+  .notice[data-flash="error"] { background: #3b1512; border-color: #7a2a23; color: #ffd7d2; }
+  .notice[data-flash="ok"] { background: #10301b; border-color: #23633a; color: #c9f1d5; }
+}
+a[data-nav-pending] { opacity: .6; cursor: progress; }
+a.btn[data-nav-pending]::before, a.job[data-nav-pending] .go::before {
+  content: ""; width: 14px; height: 14px; margin-right: 8px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent;
+  display: inline-block; vertical-align: -2px; animation: spin .7s linear infinite;
+}
+
+.navbar-progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 200; pointer-events: none; opacity: 0; transition: opacity .2s; overflow: hidden; }
+.navbar-progress.on { opacity: 1; }
+.navbar-progress i { position: absolute; top: 0; bottom: 0; width: 40%; background: var(--gold); border-radius: 3px; }
+.navbar-progress.on i { animation: indet 1.1s ease-in-out infinite; }
+@keyframes indet { from { left: -40%; } to { left: 100%; } }
+.nav-slow { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 190; background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100vw - 32px); box-shadow: var(--shadow); }
+
+.toasts { position: fixed; z-index: 300; right: 16px; top: 68px; display: grid; gap: 10px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--navy-2);
+  border-radius: 14px; padding: 12px 12px 12px 14px; box-shadow: var(--shadow); font-size: 15px; line-height: 1.35; animation: toast-in .2s var(--ease); }
+.toast.success { border-left-color: #1e8e3e; } .toast.error { border-left-color: #b3261e; }
+.toast-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; background: var(--navy-2); }
+.toast.success .toast-mark { background: #1e8e3e; } .toast.error .toast-mark { background: #b3261e; }
+.toast-text { flex: 1; overflow-wrap: anywhere; }
+.toast .toast-close { flex: none; background: transparent; color: var(--muted); border: 0; padding: 0; width: 36px; height: 36px; font-size: 22px; line-height: 1; border-radius: 10px; }
+.toast .toast-close:hover { background: var(--bg-2); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .toasts { top: auto; right: 16px; left: 16px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+dialog.confirm { border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; width: min(440px, calc(100vw - 32px)); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+dialog.confirm::backdrop { background: rgba(0,0,0,.45); }
+dialog.confirm h2 { margin: 0 0 8px; font-size: 22px; }
+dialog.confirm p { margin: 0 0 18px; color: var(--muted); }
+.confirm-actions { justify-content: flex-end; gap: 10px; }
+.confirm-actions button { min-height: 44px; }
+
+.filefield { display: grid; gap: 6px; }
+.filestatus { font-size: 14px; font-weight: 400; }
+.fileerror { color: #b3261e; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .fileerror { color: #ff8a80; } }
+.indet { display: block; position: relative; height: 4px; margin-top: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.indet i { position: absolute; top: 0; bottom: 0; width: 40%; background: var(--gold); border-radius: 4px; animation: indet 1.1s ease-in-out infinite; }
+.waiting .spinner { vertical-align: -2px; margin-right: 6px; }
+
+.skeleton { display: grid; gap: 14px; }
+.sk { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--bg-2) 25%, var(--line) 37%, var(--bg-2) 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
+.sk-job { display: flex; gap: 14px; align-items: center; pointer-events: none; }
+@keyframes sk { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) {
+  .sk, .navbar-progress.on i, .indet i { animation: none; }
+  .navbar-progress.on i, .indet i { left: 0; width: 100%; opacity: .6; }
+  .toast { animation: none; }
+}
+@media print { .toasts, .navbar-progress, .nav-slow, dialog.confirm { display: none !important; } }
+.skip:focus { position: fixed; left: 12px; top: 12px; width: auto; height: auto; margin: 0; clip: auto; z-index: 400; background: var(--navy); color: #fff; padding: 10px 14px; border-radius: 10px; }
+.sk-job { padding: 18px 20px; border-radius: 18px; border: 1px solid var(--line); margin-bottom: 12px; }
+.skeleton .stack { display: grid; gap: 10px; }
+/* Wide tables scroll sideways inside their card on phones, so every button in them can be reached. */
+.card:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* Jumps to a section (#attachment, #cv …) stop below the sticky header instead of under it. */
+html { scroll-padding-top: 72px; }
+@media (max-width: 760px) { td form button, td form .btn, .ln-row form button { min-height: 40px; } }

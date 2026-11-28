@@ -5,6 +5,7 @@ import { paynowStatus } from '@/lib/paynow';
 import { bankLines, PROOF_WHATSAPP, PROOF_WHATSAPP_LINK } from '@/lib/workshops';
 import { fulfilOrder } from '@/lib/assessments/server';
 import PrintButton from '@/lib/print-button';
+import AutoRefresh from '@/lib/interaction/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your order — Tigermax Jobs', robots: { index: false } };
@@ -32,10 +33,10 @@ export default async function Order({ params, searchParams }: { params: { ref: s
 
   return (
     <>
-      {searchParams.new && unpaid && <p className="notice">Order saved. Pay using one of the options below; your sittings are released as soon as payment is confirmed.</p>}
-      {searchParams.paid && unpaid && <p className="notice">We have not received confirmation from Paynow yet. If you completed the payment, refresh this page in a minute.</p>}
-      {searchParams.nopaynow && <p className="notice">Online payment is being set up. Please pay by EcoCash using the details below and WhatsApp your proof of payment.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.new && unpaid && <p className="notice" data-flash="ok" role="status">Order saved. Pay using one of the options below; your sittings are released as soon as payment is confirmed.</p>}
+      {searchParams.paid && unpaid && <div className="notice" data-flash="info" role="status"><p style={{ margin: '0 0 6px' }}>We have not received confirmation from Paynow yet. If you approved the payment, this page updates by itself when Paynow confirms it.</p><AutoRefresh what="payment" /></div>}
+      {searchParams.nopaynow && <p className="notice" data-flash="info" role="status">Online payment is being set up. Please pay by EcoCash using the details below and WhatsApp your proof of payment.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
 
       <div className="card invoice">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { currentUser, adminClient } from '@/lib/supabase';
 import { ORG_PACKS, TESTS, money } from '@/lib/assessments/catalog';
 import { buyOrgPack } from '@/app/assessments/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +33,7 @@ export default async function EmployerAssessments({ searchParams }: { searchPara
 
   return (
     <>
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
       <p className="eyebrow"><Link href="/employer" className="link-arrow" style={{ color: 'inherit' }}>Dashboard</Link></p>
       <h1>Career Intelligence for your people</h1>
       <p className="muted">Fund assessments for candidates you are hiring, or staff you are reskilling, upskilling or retaining. Each seat is a Full Career Intelligence pack (all {TESTS.length - 1} paid tests, free report and one 5-star certificate). Results support your decisions; they must never be the only reason to reject someone.</p>
@@ -39,7 +41,7 @@ export default async function EmployerAssessments({ searchParams }: { searchPara
       <div className="prices" style={{ margin: '18px 0' }}>
         {Object.entries(ORG_PACKS).map(([k, p]) => <div key={k} className="card price"><b>{p.name}</b><div className="amt">{money(p.price)}</div><p className="muted" style={{ margin: 0 }}>{money(p.price / p.seats)} per person</p></div>)}
       </div>
-      <form action={buyOrgPack} className="card stack">
+      <ActionForm action={buyOrgPack} className="card stack">
         <div className="grid2">
           <label>Pack<select name="pack" required defaultValue="team10">{Object.entries(ORG_PACKS).map(([k, p]) => <option key={k} value={k}>{p.name} · {money(p.price)}</option>)}</select></label>
           <label>Cohort name (optional)<input name="cohort" placeholder="e.g. Graduate trainees 2027" /></label>
@@ -48,8 +50,8 @@ export default async function EmployerAssessments({ searchParams }: { searchPara
           <label className="opt"><input type="radio" name="pay_option" value="paynow" defaultChecked /><span><b>Pay now</b><small>EcoCash or Visa/Mastercard through Paynow</small></span></label>
           <label className="opt"><input type="radio" name="pay_option" value="invoice" /><span><b>Company invoice</b><small>Codes are released once payment is received</small></span></label>
         </fieldset>
-        <button className="gold">Buy seats</button>
-      </form>
+        <SubmitButton pending="Preparing your order…" className="gold">Buy seats</SubmitButton>
+      </ActionForm>
 
       <h2>Seat codes ({(vouchers || []).length})</h2>
       <p className="muted">Give one code to each person. They redeem it at <b>tigermaxjobs.com/assessments</b> and choose whether to share their progress with you.</p>

@@ -4,6 +4,7 @@ import { currentUser, adminClient } from '@/lib/supabase';
 import SubmitButton from '@/lib/submit-button';
 import { FIELDS, ORG_MONTHLY_LIMIT } from '@/lib/attachment';
 import { refreshDirectory, setDoNotSuggest, addOrganisation } from '@/app/candidate/attachment-actions';
+import ActionForm, { SearchForm } from '@/lib/interaction/action-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,15 +34,15 @@ export default async function Attachments({ searchParams }: { searchParams: Reco
     <>
       <p className="eyebrow"><Link href="/admin" className="link-arrow" style={{ color: 'inherit' }}>Office</Link></p>
       <h1>Attachment directory</h1>
-      {searchParams.refreshed && <p className="notice">Directory refreshed from the CV bank and the job board.</p>}
-      {searchParams.added && <p className="notice">Organisation added.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.refreshed && <p className="notice" data-flash="ok" role="status">Directory refreshed from the CV bank and the job board.</p>}
+      {searchParams.added && <p className="notice" data-flash="ok" role="status">Organisation added.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
       {error && <p className="notice">The attachment tables are not in the database yet. Run supabase/migrations/20261127_attachment_match.sql in Supabase &gt; SQL Editor.</p>}
       <p className="muted">{total} organisations · {past} where past students did attachment · {hiring} from job adverts · {adv} have advertised attachment places · {web} found on the internet. Each organisation is shown to at most {ORG_MONTHLY_LIMIT} students a month.</p>
-      <form action={refreshDirectory} className="row" style={{ marginBottom: 18 }}>
+      <ActionForm action={refreshDirectory} className="row" style={{ marginBottom: 18 }}>
         <SubmitButton className="gold" label="Refresh directory now" pending="Refreshing…" />
         <span className="muted">Runs by itself every day. It reads new CVs and new adverts; nothing needs to be typed in.</span>
-      </form>
+      </ActionForm>
 
       <h2>Students looking for attachment ({(students || []).length})</h2>
       <div className="card" style={{ overflowX: 'auto' }}><table><thead><tr><th>Student</th><th>Programme</th><th>Letter</th><th>Organisations</th></tr></thead><tbody>
@@ -56,26 +57,26 @@ export default async function Attachments({ searchParams }: { searchParams: Reco
       </tbody></table></div>
 
       <h2 id="orgs">Organisations</h2>
-      <form className="search" action="/admin/attachments#orgs" style={{ marginBottom: 14 }}>
+      <SearchForm className="search" action="/admin/attachments#orgs" style={{ marginBottom: 14 }}>
         <input name="q" placeholder="Search organisation" defaultValue={q} aria-label="Search organisations" />
         <select name="field" defaultValue={field} aria-label="Field"><option value="">All fields</option>{FIELDS.map(f => <option key={f}>{f}</option>)}</select>
-        <button>Search</button>
-      </form>
+        <SubmitButton pending="Searching…">Search</SubmitButton>
+      </SearchForm>
       <div className="card" style={{ overflowX: 'auto' }}><table><thead><tr><th>Organisation</th><th>Fields</th><th>Why it is listed</th><th></th></tr></thead><tbody>
         {(orgs || []).map((o: any) => <tr key={o.id} style={o.do_not_suggest ? { opacity: 0.5 } : undefined}>
           <td><b>{o.name}</b><div className="muted">{(o.towns || []).join(', ')}{o.apply_email ? ` · ${o.apply_email}` : ''}</div></td>
           <td className="muted">{(o.fields || []).join(', ')}</td>
           <td>{(o.sources || []).map((s: string) => <span key={s} className={s === 'advertised' || s === 'web' ? 'tag gold' : 'tag'}>{SOURCE[s] || s}</span>)}
             <div className="muted">{o.past_students ? `${o.past_students} past student${o.past_students > 1 ? 's' : ''} ` : ''}{o.hiring_jobs ? `· ${o.hiring_jobs} advert${o.hiring_jobs > 1 ? 's' : ''} ` : ''}{o.source_url ? <a href={o.source_url} target="_blank" rel="noreferrer">· source</a> : null}</div></td>
-          <td><form action={setDoNotSuggest}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="value" value={String(!o.do_not_suggest)} />
-            <button className="ghost sm">{o.do_not_suggest ? 'Suggest again' : 'Do not suggest'}</button></form></td>
+          <td><ActionForm action={setDoNotSuggest}><input type="hidden" name="id" value={o.id} /><input type="hidden" name="value" value={String(!o.do_not_suggest)} />
+            <SubmitButton pending="Saving…" className="ghost sm">{o.do_not_suggest ? 'Suggest again' : 'Do not suggest'}</SubmitButton></ActionForm></td>
         </tr>)}
         {!(orgs || []).length && <tr><td colSpan={4} className="muted">No organisations found.</td></tr>}
       </tbody></table>
       <p className="muted" style={{ marginBottom: 0 }}>Showing up to 300. Use &ldquo;Do not suggest&rdquo; when an organisation asks not to be approached.</p></div>
 
       <h2>Add an organisation (optional)</h2>
-      <form action={addOrganisation} className="card stack">
+      <ActionForm action={addOrganisation} className="card stack" name="add-org" warnUnsaved resetOnSuccess>
         <div className="grid2">
           <label>Organisation name<input name="name" required /></label>
           <label>Town<input name="town" placeholder="e.g. Harare" /></label>
@@ -85,7 +86,7 @@ export default async function Attachments({ searchParams }: { searchParams: Reco
           {FIELDS.map(f => <label key={f} className="row" style={{ display: 'flex', gap: 6 }}><input type="checkbox" name="fields" value={f} style={{ width: 'auto' }} />{f}</label>)}
         </div>
         <SubmitButton className="gold" label="Add organisation" pending="Adding…" />
-      </form>
+      </ActionForm>
     </>
   );
 }

@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { currentUser, adminClient } from '@/lib/supabase';
 import { updateStage } from '@/app/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 const STAGES = ['applied', 'shortlisted', 'interview', 'offered', 'hired', 'rejected'];
@@ -30,13 +32,13 @@ export default async function JobPipeline({ params }: { params: { id: string } }
           </div>
           {a.why && <p className="muted">{a.why}</p>}
           <p className="muted">{a.candidates?.email} · {a.candidates?.phone} {links[a.id] && <> · <a href={links[a.id]} target="_blank" rel="noreferrer">Download CV</a></>}</p>
-          <form action={updateStage} className="row">
+          <ActionForm action={updateStage} className="row">
             <input type="hidden" name="id" value={a.id} /><input type="hidden" name="job_id" value={job.id} />
             <select name="stage" defaultValue={a.stage} style={{ maxWidth: 160 }}>{STAGES.map(s => <option key={s}>{s}</option>)}</select>
             <input type="datetime-local" name="interview_at" title="Interview date and time" style={{ maxWidth: 220 }} />
             <input name="notes" placeholder="Notes" defaultValue={a.employer_notes ?? ''} style={{ maxWidth: 260 }} />
-            <button>Update</button>
-          </form>
+            <SubmitButton pending="Saving changes…">Update</SubmitButton>
+          </ActionForm>
         </div>
       ))}
     </>

@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { currentUser } from '@/lib/supabase';
 import { dateLabel, priceLabel, STATUS_LABEL, type Workshop } from '@/lib/workshops';
 import { markRegistration, saveWorkshop } from '@/app/workshops/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +23,8 @@ export default async function OfficeWorkshops({ searchParams }: { searchParams: 
 
   return (
     <>
-      {searchParams.saved && <p className="notice">Event saved.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.saved && <p className="notice" data-flash="ok" role="status">Event saved.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
       <p className="eyebrow"><Link href="/admin" className="link-arrow" style={{ color: 'inherit' }}>Office</Link></p>
       <h1>Workshops & events</h1>
 
@@ -49,11 +51,11 @@ export default async function OfficeWorkshops({ searchParams }: { searchParams: 
               <a className="muted" href={`/workshops/ticket/${r.reference}`}>View {r.status === 'awaiting_payment' ? 'invoice' : 'ticket'}</a></td>
             {sel.delivery === 'online' && <td>{(r.completed_modules || []).length}/{(sel.modules || []).length}{r.completed_at ? <div className="tag gold">Completed</div> : null}{r.user_id ? <div className="muted">account</div> : null}</td>}
             <td className="stack" style={{ display: 'grid', gap: 6 }}>
-              {r.status === 'awaiting_payment' && <form action={markRegistration} className="row"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="paid" />
-                <select name="via" style={{ width: 'auto', padding: '6px 8px' }}><option value="bank">Bank</option><option value="cash">Cash</option><option value="paynow">Paynow</option></select><button className="sm">Mark paid</button></form>}
-              {r.status !== 'cancelled' && !r.attended && <form action={markRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="attended" /><button className="ghost sm">Checked in</button></form>}
+              {r.status === 'awaiting_payment' && <ActionForm action={markRegistration} className="row"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="paid" />
+                <select name="via" style={{ width: 'auto', padding: '6px 8px' }}><option value="bank">Bank</option><option value="cash">Cash</option><option value="paynow">Paynow</option></select><SubmitButton pending="Saving…" confirm={{ title: 'Mark this registration as paid?', body: 'Only do this once the money has been received. The attendee gets access straight away.', confirmLabel: 'Mark paid' }} className="sm">Mark paid</SubmitButton></ActionForm>}
+              {r.status !== 'cancelled' && !r.attended && <ActionForm action={markRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="attended" /><SubmitButton pending="Saving…" className="ghost sm">Checked in</SubmitButton></ActionForm>}
               {r.attended && <span className="tag gold">Attended</span>}
-              {r.status !== 'cancelled' && <form action={markRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="cancel" /><button className="ghost sm">Cancel</button></form>}
+              {r.status !== 'cancelled' && <ActionForm action={markRegistration}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="action" value="cancel" /><SubmitButton pending="Cancelling…" confirm={{ title: 'Cancel this registration?', body: 'The seat is released and the person will need to register again.', confirmLabel: 'Cancel registration', cancelLabel: 'Keep registration', danger: true }} className="ghost sm">Cancel</SubmitButton></ActionForm>}
             </td>
           </tr>)}
           {!list.length && <tr><td colSpan={5} className="muted">No registrations yet.</td></tr>}
@@ -61,7 +63,7 @@ export default async function OfficeWorkshops({ searchParams }: { searchParams: 
       </>}
 
       <h2 id="edit" style={{ marginTop: 40 }}>{edit ? `Edit: ${edit.title}` : 'Add an event'}</h2>
-      <form action={saveWorkshop} className="card stack" key={edit?.slug || 'new'}>
+      <ActionForm action={saveWorkshop} className="card stack" key={edit?.slug || 'new'} name="workshop" warnUnsaved>
         <div className="grid2">
           <label>Title<input name="title" required defaultValue={edit?.title} /></label>
           <label>Web address (slug)<input name="slug" required defaultValue={edit?.slug} placeholder="e.g. cv-clinic-march-2027" /></label>
@@ -95,8 +97,8 @@ export default async function OfficeWorkshops({ searchParams }: { searchParams: 
           <textarea name="modules" className="mono" style={{ minHeight: 160 }} defaultValue={JSON.stringify(edit?.modules || [], null, 2)} />
           <span className="muted">Each module: {'{"id":"m1","title":"Module title","minutes":20,"body":"Text. Blank line = new paragraph.","check":"What the learner confirms"}'}</span></label>
         <label className="row" style={{ display: 'flex' }}><input type="checkbox" name="published" defaultChecked={edit ? edit.published : true} /> Published on the website</label>
-        <button className="gold">{edit ? 'Save changes' : 'Add event'}</button>
-      </form>
+        <SubmitButton pending="Saving event…" className="gold">{edit ? 'Save changes' : 'Add event'}</SubmitButton>
+      </ActionForm>
     </>
   );
 }

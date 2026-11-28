@@ -4,6 +4,8 @@ import { TESTS, TEST, CERTIFICATE_FEE, REASSESS_AFTER_DAYS, money } from '@/lib/
 import { loadProfile, availableCredits, snapshot } from '@/lib/assessments/server';
 import { pathways, insights, TIER_LABEL } from '@/lib/assessments/career';
 import { generateCertificate } from '@/app/assessments/actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 const fmt = (d: string) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Africa/Harare' });
 
@@ -64,10 +66,10 @@ export default async function CareerSection({ userId, email }: { userId: string;
       <h3>5-star certificates for employers</h3>
       <div className="card">
         <p className="muted" style={{ marginTop: 0 }}>Your certificate shows employers which tests you have completed and which are pending (not your scores), with a serial number, security code, unique guilloche border and a QR code anyone can scan to verify it. Each download costs {money(CERTIFICATE_FEE)} and records your progress on that day.</p>
-        <form action={generateCertificate} className="row">
-          <button className="gold" disabled={!done.length}>{certCredits ? `Generate certificate (${certCredits} credit${certCredits > 1 ? 's' : ''} left)` : `Get a certificate · ${money(CERTIFICATE_FEE)}`}</button>
+        <ActionForm action={generateCertificate} className="row">
+          <SubmitButton pending="Preparing your certificate…" className="gold" disabled={!done.length}>{certCredits ? `Generate certificate (${certCredits} credit${certCredits > 1 ? 's' : ''} left)` : `Get a certificate · ${money(CERTIFICATE_FEE)}`}</SubmitButton>
           {!done.length && <span className="muted">Complete at least one test first.</span>}
-        </form>
+        </ActionForm>
         {(certs || []).length > 0 && <table style={{ marginTop: 12 }}><tbody>{(certs || []).map((c: any) => <tr key={c.serial}>
           <td className="mono"><Link href={`/certificates/${c.serial}`}>{c.serial}</Link></td><td className="stars">{'★'.repeat(c.stars)}</td><td className="muted">{fmt(c.issued_at)}</td>
           <td className="muted">{c.status === 'valid' ? 'Valid' : 'Revoked'} · share this link: /certificates/{c.serial}</td></tr>)}</tbody></table>}

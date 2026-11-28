@@ -2,6 +2,9 @@ import './globals.css';
 import Link from 'next/link';
 import { currentUser } from '@/lib/supabase';
 import { signOut } from './actions';
+import InteractionRoot from '@/lib/interaction/root';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const metadata = {
   title: 'Tigermax Jobs — Jobs in Zimbabwe, online and abroad',
@@ -23,6 +26,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" />
       </head>
       <body>
+        <a href="#main" className="sr-only skip">Skip to content</a>
+        <InteractionRoot />
         <header className="top">
           <div className="in">
             <Link href="/" className="brand" aria-label="Tigermax Jobs home">
@@ -40,13 +45,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/#pricing" className="hide-sm">Pricing</Link>
               {user && <Link href={dash.href} className="hide-sm">{dash.label}</Link>}
               {user
-                ? <form action={signOut}><button className="ghost sm">Sign out</button></form>
+                ? <ActionForm action={signOut} clearsDrafts><SubmitButton className="ghost sm" pending="Signing out…">Sign out</SubmitButton></ActionForm>
                 : <Link href="/login" className="btn gold sm">Sign in</Link>}
             </nav>
           </div>
         </header>
 
-        <main>{children}</main>
+        <main id="main">{children}</main>
 
         <footer className="site">
           <div className="in">

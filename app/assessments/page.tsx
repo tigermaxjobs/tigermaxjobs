@@ -4,6 +4,8 @@ import { TESTS, AREAS, PACKS, ORG_PACKS, CERTIFICATE_FEE, REASSESS_AFTER_DAYS, V
 import { availableCredits } from '@/lib/assessments/server';
 import { totalItems } from '@/lib/assessments/scoring';
 import { saveConsent, startTest, buy, redeemVoucher, saveEvidence } from './actions';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = {
@@ -32,10 +34,10 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
 
   return (
     <>
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
-      {searchParams.consented && <p className="notice">Thank you. You can now start any test.</p>}
-      {searchParams.redeemed && <p className="notice">Code accepted. Your sittings are ready below.</p>}
-      {searchParams.evidence && <p className="notice">Saved. The Tigermax office will review your evidence.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
+      {searchParams.consented && <p className="notice" data-flash="ok" role="status">Thank you. You can now start any test.</p>}
+      {searchParams.redeemed && <p className="notice" data-flash="ok" role="status">Code accepted. Your sittings are ready below.</p>}
+      {searchParams.evidence && <p className="notice" data-flash="ok" role="status">Saved. The Tigermax office will review your evidence.</p>}
 
       <p className="eyebrow">Career Intelligence</p>
       <h1 className="h-lg">Find work you can do, will enjoy and can qualify for.</h1>
@@ -55,7 +57,7 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
       </div>
 
       {user && !consent && (
-        <form action={saveConsent} className="card stack" id="consent" style={{ marginTop: 28, borderColor: 'var(--gold)' }}>
+        <ActionForm action={saveConsent} className="card stack" id="consent" style={{ marginTop: 28, borderColor: 'var(--gold)' }}>
           <h2 style={{ margin: 0 }}>Before you start: your consent</h2>
           <input type="hidden" name="next" value={searchParams.start ? `/assessments#${searchParams.start}` : '/assessments?consented=1#tests'} />
           <ul className="ticks" style={{ fontSize: 15 }}>
@@ -67,8 +69,8 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
           </ul>
           <label className="row" style={{ display: 'flex', fontWeight: 400 }}><input type="checkbox" name="agree" required /> I have read this and agree to take part.</label>
           <label className="row" style={{ display: 'flex', fontWeight: 400 }}><input type="checkbox" name="share" /> Tigermax may use my band-level results (not item answers) to suggest me for suitable jobs. (Optional)</label>
-          <button className="gold">I agree, continue</button>
-        </form>
+          <SubmitButton pending="Saving…" className="gold">I agree, continue</SubmitButton>
+        </ActionForm>
       )}
 
       <h2 id="tests" style={{ marginTop: 44 }}>The tests</h2>
@@ -110,7 +112,7 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
                     {!user ? <Link className="btn sm" href={`/login?as=candidate&next=/assessments%23${t.code}`}>Sign in to take it</Link>
                       : running ? <Link className="btn gold sm" href={`/assessments/take/${last.id}`}>Resume (timer running) ›</Link>
                       : locked ? <><span className="muted">Reassessment opens {nextOpen!.toLocaleDateString('en-GB')}</span><Link className="btn ghost sm" href={`/assessments/result/${done.id}`}>My result</Link></>
-                      : (t.price === 0 || have > 0) ? <form action={startTest}><input type="hidden" name="code" value={t.code} /><button className="gold sm">{done ? 'Reassess' : 'Start'} ({t.minutes} min)</button></form>
+                      : (t.price === 0 || have > 0) ? <ActionForm action={startTest}><input type="hidden" name="code" value={t.code} /><SubmitButton pending="Starting your test…" confirm={{ title: `Start ${t.name} now?`, body: `The ${t.minutes}-minute timer starts straight away and cannot be paused.${t.price > 0 ? ' This uses one paid sitting.' : ''}`, confirmLabel: 'Start the test' }} className="gold sm">{done ? 'Reassess' : 'Start'} ({t.minutes} min)</SubmitButton></ActionForm>
                       : <a className="btn sm" href={`?buy=${t.code}#buy`}>Buy a sitting · {money(t.price)}</a>}
                     {done && !locked && <Link className="btn ghost sm" href={`/assessments/result/${done.id}`}>My last result</Link>}
                   </div>
@@ -132,7 +134,7 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
         ))}
       </div>
       {user ? (
-        <form action={buy} className="card stack">
+        <ActionForm action={buy} className="card stack">
           <fieldset className="payopts"><legend>Pack (optional)</legend>
             <label className="opt"><input type="radio" name="pack" value="" defaultChecked /><span><b>No pack</b><small>Choose single tests below</small></span></label>
             {Object.entries(PACKS).map(([k, p]) => <label key={k} className="opt"><input type="radio" name="pack" value={k} /><span><b>{p.name} · {money(p.price)}</b><small>{p.tests.length} tests{p.certificates ? ' + 1 certificate' : ''}</small></span></label>)}
@@ -147,34 +149,34 @@ export default async function Assessments({ searchParams }: { searchParams: Reco
             <label className="opt"><input type="radio" name="pay_option" value="paynow" defaultChecked /><span><b>Pay now</b><small>EcoCash or Visa/Mastercard through Paynow. Sittings are ready as soon as payment is confirmed.</small></span></label>
             <label className="opt"><input type="radio" name="pay_option" value="invoice" /><span><b>Invoice</b><small>Pay by EcoCash and WhatsApp proof of payment; the office releases your sittings.</small></span></label>
           </fieldset>
-          <button className="gold">Continue to payment</button>
-        </form>
+          <SubmitButton pending="Preparing your order…" className="gold">Continue to payment</SubmitButton>
+        </ActionForm>
       ) : <p className="muted"><Link href="/login?as=candidate&next=/assessments%23buy">Sign in</Link> to buy sittings.</p>}
 
       <div className="grid2" style={{ marginTop: 24 }}>
-        <form action={redeemVoucher} className="card stack" id="voucher">
+        <ActionForm action={redeemVoucher} className="card stack" id="voucher" resetOnSuccess>
           <h3 style={{ margin: 0 }}>Have a voucher code?</h3>
           <p className="muted" style={{ margin: 0 }}>Redeem a Tigermax voucher, or a code from an employer or programme. The tests on your voucher are added to your account straight away.</p>
           <label>Code<input name="code" placeholder="TMX-XXXX-XXXX" defaultValue={voucherCode} required /></label>
           <label className="row" style={{ display: 'flex', fontWeight: 400 }}><input type="checkbox" name="share" defaultChecked /> If an employer or programme gave me this code, share my progress (tests completed and pending) and my certificates with them.</label>
-          {user ? <button className="gold">Redeem code</button> : <Link className="btn gold" href={`/signup?as=candidate&next=${encodeURIComponent(`/assessments?code=${voucherCode}#voucher`)}`}>Sign up free to redeem</Link>}
+          {user ? <SubmitButton pending="Checking your code…" className="gold">Redeem code</SubmitButton> : <Link className="btn gold" href={`/signup?as=candidate&next=${encodeURIComponent(`/assessments?code=${voucherCode}#voucher`)}`}>Sign up free to redeem</Link>}
           {!user && <p className="muted" style={{ margin: 0 }}>Already have an account? <Link href={`/login?as=candidate&next=${encodeURIComponent(`/assessments?code=${voucherCode}#voucher`)}`}>Sign in</Link></p>}
-        </form>
+        </ActionForm>
 
         <div className="card" id="evidence">
           <h3 style={{ marginTop: 0 }}>Self-assessment with evidence</h3>
           <p className="muted">Rate yourself on a competency and add proof (a certificate, portfolio, reference or work sample link). The office checks it and marks it verified on your report. Free.</p>
           {user ? (
-            <form action={saveEvidence} className="stack">
+            <ActionForm action={saveEvidence} className="stack">
               <div className="grid2">
                 <label>Competency<select name="competency" required defaultValue="">{[<option key="" value="" disabled>Choose…</option>, ...COMPETENCIES.map(c => <option key={c}>{c}</option>)]}</select></label>
                 <label>My level<select name="rating" required defaultValue=""><option value="" disabled>Choose…</option><option value="1">1 · Learning</option><option value="2">2 · Can do with support</option><option value="3">3 · Can do independently</option><option value="4">4 · Can teach others</option></select></label>
               </div>
               <label>Evidence (what you did, where, when)<textarea name="evidence" style={{ minHeight: 80 }} /></label>
               <label>Link to proof (optional)<input name="evidence_url" placeholder="https://" /></label>
-              <button className="ghost">Submit for verification</button>
+              <SubmitButton pending="Submitting…" className="ghost">Submit for verification</SubmitButton>
               {(evidence as any[]).length > 0 && <div className="mini">{(evidence as any[]).map(e => <div key={e.id} className="ln"><span>{e.competency} · level {e.self_rating}</span><span>{e.status === 'verified' ? '✓ Verified' : e.status === 'not_verified' ? 'Not verified' : 'Awaiting review'}</span></div>)}</div>}
-            </form>
+            </ActionForm>
           ) : <Link className="btn ghost" href="/login?as=candidate&next=/assessments%23evidence">Sign in</Link>}
         </div>
       </div>

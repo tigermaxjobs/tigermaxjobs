@@ -2,12 +2,14 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { adminClient, currentUser } from '@/lib/supabase';
+import { done, fail, dbError, cameFrom } from '@/lib/flash';
 import { TEST, PACKS, ORG_PACKS, CERTIFICATE_FEE, CONSENT_VERSION, REASSESS_AFTER_DAYS, type PackKey, type OrgPackKey } from '@/lib/assessments/catalog';
 import { firstItems, nextItem, scoreAttempt } from '@/lib/assessments/scoring';
 import { newOrderRef, newInvoice, issueCertificate, markOrderPaid, availableCredits, type Attempt } from '@/lib/assessments/server';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
-const go = (path: string, msg?: string): never => redirect(msg ? `${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(msg)}` : path);
+// Messages go before any #section in the address (they were being lost after it).
+const go = (path: string, msg?: string): never => (msg ? fail(path, msg) : redirect(path));
 
 async function needUser(back = '/assessments') {
   const u = await currentUser();
@@ -19,7 +21,8 @@ async function needUser(back = '/assessments') {
 export async function saveConsent(f: FormData) {
   const { user } = await needUser();
   if (s(f, 'agree') !== 'on') go('/assessments#consent', 'Please tick the consent box to continue.');
-  await adminClient().from('assessment_consents').upsert({ user_id: user.id, version: CONSENT_VERSION, share_with_employers: s(f, 'share') === 'on', consented_at: new Date().toISOString() });
+  const { error } = await adminClient().from('assessment_consents').upsert({ user_id: user.id, version: CONSENT_VERSION, share_with_employers: s(f, 'share') === 'on', consented_at: new Date().toISOString() });
+  if (error) go('/assessments#consent', dbError('save your consent'));
   redirect(s(f, 'next') || '/assessments?consented=1');
 }
 
@@ -125,10 +128,13 @@ export async function answer(f: FormData) {
   if (nxt && !order.includes(nxt)) order.push(nxt);
   if (!nxt) {
     const scores = scoreAttempt(t, order, responses);
-    await db.from('assessment_attempts').update({ responses, item_order: order, status: 'completed', completed_at: new Date().toISOString(), scores }).eq('id', a.id).eq('status', 'in_progress');
+    const fin = await db.from('assessment_attempts').update({ responses, item_order: order, status: 'completed', completed_at: new Date().toISOString(), scores }).eq('id', a.id).eq('status', 'in_progress').select('id');
+    if (!fin.error && !fin.data?.length) redirect(`/assessments/take/${a.id}`); // the sitting closed in the meantime; the page says why
+    if (fin.error) fail(`/assessments/take/${a.id}`, 'Your last answer was not saved. Please choose it again and press Finish. The timer is still running.');
     redirect(`/assessments/result/${a.id}?done=1`);
   }
-  await db.from('assessment_attempts').update({ responses, item_order: order }).eq('id', a.id).eq('status', 'in_progress');
+  const saved = await db.from('assessment_attempts').update({ responses, item_order: order }).eq('id', a.id).eq('status', 'in_progress').select('id');
+  if (saved.error) fail(`/assessments/take/${a.id}`, 'Your answer was not saved. Please choose it again. The timer is still running.');
   redirect(`/assessments/take/${a.id}`);
 }
 
@@ -144,7 +150,13 @@ export async function redeemVoucher(f: FormData) {
   const p = PACKS[(v!.pack as PackKey) || 'full'];
   const rows = [...p.tests.map(t => ({ user_id: user.id, item: t, source: 'voucher', voucher_id: v!.id })),
     ...Array.from({ length: p.certificates }, () => ({ user_id: user.id, item: 'certificate', source: 'voucher', voucher_id: v!.id }))];
-  await db.from('assessment_credits').insert(rows);
+  const { error } = await db.from('assessment_credits').insert(rows);
+  if (error) {
+    // Give the code back so it can be used again; nothing was added to the account.
+    await db.from('assessment_vouchers').update({ redeemed_by: null, redeemed_at: null }).eq('id', v!.id);
+    go('/assessments#voucher', dbError('add the sittings from that code'));
+  }
+  revalidatePath('/assessments');
   redirect('/assessments?redeemed=1');
 }
 
@@ -169,8 +181,9 @@ export async function saveEvidence(f: FormData) {
   if (!competency || !(rating >= 1 && rating <= 4)) go('/assessments#evidence', 'Choose a competency and a self-rating.');
   const url = s(f, 'evidence_url');
   if (url && !/^https?:\/\//i.test(url)) go('/assessments#evidence', 'Evidence links must start with http:// or https://');
-  await adminClient().from('competency_evidence').upsert({ user_id: user.id, competency, self_rating: rating, evidence: s(f, 'evidence').slice(0, 2000) || null,
+  const { error } = await adminClient().from('competency_evidence').upsert({ user_id: user.id, competency, self_rating: rating, evidence: s(f, 'evidence').slice(0, 2000) || null,
     evidence_url: url || null, status: 'submitted', reviewer_note: null, reviewed_at: null }, { onConflict: 'user_id,competency' });
+  if (error) go('/assessments#evidence', dbError('save your evidence'));
   redirect('/assessments?evidence=1#evidence');
 }
 
@@ -180,27 +193,43 @@ async function staff() { const { role } = await currentUser(); if (role !== 'sta
 export async function staffMarkOrder(f: FormData) {
   await staff();
   const id = s(f, 'id');
-  if (s(f, 'action') === 'cancel') await adminClient().from('assessment_orders').update({ status: 'cancelled' }).eq('id', id).eq('status', 'awaiting_payment');
-  else await markOrderPaid(id, s(f, 'via') || 'ecocash');
+  const cancel = s(f, 'action') === 'cancel';
+  if (cancel) {
+    const { data: changed, error } = await adminClient().from('assessment_orders').update({ status: 'cancelled' }).eq('id', id).eq('status', 'awaiting_payment').select('id');
+    if (error || !changed?.length) fail('/admin/assessments', 'That order could not be cancelled. It may already be paid or cancelled; refresh the page to see its status.');
+  } else {
+    await markOrderPaid(id, s(f, 'via') || 'ecocash');
+    // Confirm from the database that the order really is paid before saying so.
+    const { data: o } = await adminClient().from('assessment_orders').select('status').eq('id', id).maybeSingle();
+    if (o?.status !== 'paid') fail('/admin/assessments', 'That order could not be marked as paid. Refresh the page to see its status.');
+  }
   revalidatePath('/admin/assessments');
+  done('/admin/assessments', cancel ? 'Order cancelled.' : 'Order marked as paid and released to the buyer.');
 }
 export async function staffValidation(f: FormData) {
   await staff();
   const status = s(f, 'status'), evidence = s(f, 'evidence');
   if (status !== 'pilot' && evidence.length < 20) redirect('/admin/assessments?error=' + encodeURIComponent('Moving a test out of pilot needs the study that supports it (sample, statistics, reviewer).'));
-  await adminClient().from('assessment_validation').upsert({ test_code: s(f, 'code'), status, evidence: evidence || null, updated_at: new Date().toISOString() });
+  const { error } = await adminClient().from('assessment_validation').upsert({ test_code: s(f, 'code'), status, evidence: evidence || null, updated_at: new Date().toISOString() });
+  if (error) fail('/admin/assessments', dbError('save the validation status'));
   revalidatePath('/admin/assessments');
+  done('/admin/assessments', 'Validation status saved.');
 }
 export async function staffExtraTime(f: FormData) {
   await staff();
   const pct = Math.max(0, Math.min(100, Number(s(f, 'pct')) || 0));
-  const { error } = await adminClient().from('candidates').update({ assessment_extra_time_pct: pct }).ilike('email', s(f, 'email'));
-  redirect('/admin/assessments?' + (error ? 'error=' + encodeURIComponent(error.message) : 'saved=1') + '#access');
+  const { data: changed, error } = await adminClient().from('candidates').update({ assessment_extra_time_pct: pct }).ilike('email', s(f, 'email')).select('id');
+  if (error) fail('/admin/assessments#access', dbError('save the extra time'));
+  if (!changed?.length) fail('/admin/assessments#access', 'No candidate has that email, so nothing was changed.');
+  redirect('/admin/assessments?saved=1#access');
 }
 export async function staffEvidence(f: FormData) {
   await staff();
-  await adminClient().from('competency_evidence').update({ status: s(f, 'status') === 'verified' ? 'verified' : 'not_verified', reviewer_note: s(f, 'note') || null, reviewed_at: new Date().toISOString() }).eq('id', s(f, 'id'));
+  const verified = s(f, 'status') === 'verified';
+  const { data: changed, error } = await adminClient().from('competency_evidence').update({ status: verified ? 'verified' : 'not_verified', reviewer_note: s(f, 'note') || null, reviewed_at: new Date().toISOString() }).eq('id', s(f, 'id')).select('id');
+  if (error || !changed?.length) fail('/admin/assessments', dbError('save that review'));
   revalidatePath('/admin/assessments');
+  done('/admin/assessments', verified ? 'Evidence marked as verified.' : 'Evidence marked as not verified.');
 }
 export async function staffGrant(f: FormData) {
   await staff();
@@ -209,7 +238,8 @@ export async function staffGrant(f: FormData) {
   if (!u?.[0]) redirect('/admin/assessments?error=' + encodeURIComponent('No signed-up candidate with that email.') + '#grant');
   const item = s(f, 'item');
   if (item !== 'certificate' && !TEST(item)) redirect('/admin/assessments?error=unknown+item#grant');
-  await db.from('assessment_credits').insert({ user_id: u![0].user_id, item, source: 'staff' });
+  const { error } = await db.from('assessment_credits').insert({ user_id: u![0].user_id, item, source: 'staff' });
+  if (error) fail('/admin/assessments#grant', dbError('grant that item'));
   redirect('/admin/assessments?saved=1#grant');
 }
 

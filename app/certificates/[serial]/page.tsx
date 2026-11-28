@@ -8,6 +8,8 @@ import { signCertificate, securityCode } from '@/lib/assessments/server';
 import PrintButton from '@/lib/print-button';
 import { generateCertificate } from '@/app/assessments/actions';
 import CertificateView from './view';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Certificate verification — Tigermax Jobs', robots: { index: false } };
@@ -62,7 +64,7 @@ export default async function Certificate({ params, searchParams }: { params: { 
       {verify}
       {owner && <div className="card noprint">
         <p style={{ marginTop: 0 }}>The {DOWNLOAD_HOURS}-hour download window for this certificate has closed. It stays verifiable here. Get a new certificate with your latest record for {money(CERTIFICATE_FEE)}.</p>
-        <form action={generateCertificate}><button className="gold">Get a new certificate · {money(CERTIFICATE_FEE)}</button></form>
+        <ActionForm action={generateCertificate}><SubmitButton pending="Preparing your order…" className="gold">Get a new certificate · {money(CERTIFICATE_FEE)}</SubmitButton></ActionForm>
       </div>}
     </>
   );
@@ -72,7 +74,7 @@ export default async function Certificate({ params, searchParams }: { params: { 
 
   return (
     <>
-      {searchParams.new && <p className="notice noprint">Your certificate is ready. Print it or save it as PDF now: you can download it for {DOWNLOAD_HOURS} hours. Anyone can check it at the QR link.</p>}
+      {searchParams.new && <p className="notice noprint" data-flash="ok" role="status">Your certificate is ready. Print it or save it as PDF now: you can download it for {DOWNLOAD_HOURS} hours. Anyone can check it at the QR link.</p>}
       <div className="row noprint" style={{ marginBottom: 14 }}><PrintButton label="Download / print certificate" /><Link className="btn ghost" href="/candidate#career">My dashboard</Link></div>
 
       <CertificateView c={c} snap={snap} qr={qr} seed={seed} code={code} issued={issued} url={url} />

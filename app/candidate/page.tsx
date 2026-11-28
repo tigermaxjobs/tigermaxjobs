@@ -6,6 +6,9 @@ import { CANDIDATE_FEES } from '@/lib/plans';
 import CareerSection from './career';
 import CareerAds from '@/lib/ads';
 import AttachmentSection from './attachment';
+import ActionForm from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
+import FileField from '@/lib/interaction/file-field';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,13 +47,13 @@ export default async function Candidate({ searchParams }: { searchParams: Record
   const answers: Record<string, string> = c?.gap_answers ?? {};
   return (
     <>
-      {searchParams.welcome && <p className="notice">Your account is ready. Welcome to Tigermax Jobs. Start with <a href="#cv">your CV profile</a> below.</p>}
-      {searchParams.pw && <p className="notice">Your new password is saved.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
-      {searchParams.saved && <p className="notice">Saved. We will match you to new jobs every day.</p>}
-      {searchParams.applied && <p className="notice">Application recorded. You can follow it below.</p>}
-      {searchParams.status && <p className="notice">Thank you. Your status is confirmed.</p>}
-      {searchParams.notes && <p className="notice">Thank you. Your answers and notes are saved and will be used in your next applications.</p>}
+      {searchParams.welcome && <p className="notice" data-flash="ok" role="status">Your account is ready. Welcome to Tigermax Jobs. Start with <a href="#cv">your CV profile</a> below.</p>}
+      {searchParams.pw && <p className="notice" data-flash="ok" role="status">Your new password is saved.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
+      {searchParams.saved && <p className="notice" data-flash="ok" role="status">Saved. We will match you to new jobs every day.</p>}
+      {searchParams.applied && <p className="notice" data-flash="ok" role="status">Application recorded. You can follow it below.</p>}
+      {searchParams.status && <p className="notice" data-flash="ok" role="status">Thank you. Your status is confirmed.</p>}
+      {searchParams.notes && <p className="notice" data-flash="ok" role="status">Thank you. Your answers and notes are saved and will be used in your next applications.</p>}
       {statusDue && !searchParams.status && (
         <p className="notice"><b>Please confirm your status.</b> It has been more than {STATUS_CHECK_DAYS} days since you last confirmed whether you are open for hire. Choose an option in &ldquo;My status&rdquo; below so we only send you jobs you want.</p>
       )}
@@ -60,15 +63,15 @@ export default async function Candidate({ searchParams }: { searchParams: Record
 
       {c && <>
         <h2 id="status">My status</h2>
-        <form action={setHireStatus} className="card stack">
+        <ActionForm action={setHireStatus} className="card stack" name="status">
           {HIRE_OPTIONS.map(([v, l]) =>
             <label key={v} className="row" style={{ display: 'flex' }}><input type="radio" name="hire_status" value={v} defaultChecked={c.hire_status === v} required style={{ width: 'auto' }} />{l}</label>)}
           <p className="muted" style={{ margin: 0 }}>
             {confirmedAt ? <>Last confirmed: {fmtDate(confirmedAt)}. </> : null}
             We will ask you to confirm every {STATUS_CHECK_DAYS} days. If you choose &ldquo;Employed, not open for hire&rdquo; we stop matching you and stop automatic applications.
           </p>
-          <button className="gold">Confirm my status</button>
-        </form>
+          <SubmitButton pending="Saving your status…" className="gold">Confirm my status</SubmitButton>
+        </ActionForm>
       </>}
 
       <AttachmentSection userId={user.id} candidate={c} searchParams={searchParams} />
@@ -97,7 +100,7 @@ export default async function Candidate({ searchParams }: { searchParams: Record
 
       {c && <>
         <h2 id="add-to-cv">Add to my CV / answer questions</h2>
-        <form action={saveNotes} className="card stack">
+        <ActionForm action={saveNotes} className="card stack" name="notes" warnUnsaved>
           {questions.length > 0
             ? <p className="muted" style={{ margin: 0 }}>Our team reviewed your CV and has these questions. Your answers make your applications and cover letters stronger. Answer as many as you can.</p>
             : <p className="muted" style={{ margin: 0 }}>We have no questions about your CV at the moment. You can still add anything that strengthens it below.</p>}
@@ -112,8 +115,8 @@ export default async function Candidate({ searchParams }: { searchParams: Record
             <textarea name="notes" defaultValue={c.candidate_notes ?? ''} />
           </label>
           <p className="muted" style={{ margin: 0 }}>You can also reply to any Tigermax email with extra information at any time.</p>
-          <button className="gold">Save my answers</button>
-        </form>
+          <SubmitButton pending="Saving your answers…" className="gold">Save my answers</SubmitButton>
+        </ActionForm>
       </>}
 
       <CareerSection userId={user.id} email={user.email || ''} />
@@ -134,7 +137,7 @@ export default async function Candidate({ searchParams }: { searchParams: Record
       )}
 
       <h2 id="cv">My CV profile</h2>
-      <form action={saveCandidate} className="card stack">
+      <ActionForm action={saveCandidate} className="card stack" name="cv" warnUnsaved>
         <div className="grid2">
           <label>Full name<input name="full_name" defaultValue={c?.full_name ?? ''} required /></label>
           <label>Phone (WhatsApp)<input name="phone" defaultValue={c?.phone ?? ''} /></label>
@@ -163,7 +166,7 @@ export default async function Candidate({ searchParams }: { searchParams: Record
           </select>
         </label>
         <label>Upload CV (PDF or Word, max 5 MB){c?.cv_path && <span className="muted"> - a CV is already on file; upload only to replace it</span>}
-          <input type="file" name="cv" accept=".pdf,.doc,.docx" />
+          <FileField name="cv" accept=".pdf,.doc,.docx" maxMB={5} what="CV" />
         </label>
         <label>Or type / paste your CV (experience, education, skills, referees)<textarea name="cv_text" defaultValue={c?.cv_text ?? ''} /></label>
         {!c && <label>Anything else that strengthens your CV (optional)<textarea name="candidate_notes" placeholder="e.g. a course you are finishing, a driver's licence, volunteer work, availability date" /></label>}
@@ -173,8 +176,8 @@ export default async function Candidate({ searchParams }: { searchParams: Record
           I confirm this CV truly reflects my identity, qualifications and experience.</label>
         <label className="row" style={{ display: 'flex' }}><input type="checkbox" name="consent" required style={{ width: 'auto' }} />
           I agree that Tigermax Jobs may store my CV and share it with employers when applying for jobs for me, as described in the <Link href="/privacy">privacy notice</Link>.</label>
-        <button className="gold">Save my CV</button>
-      </form>
+        <SubmitButton pending="Saving your CV profile…" className="gold">Save my CV</SubmitButton>
+      </ActionForm>
     </>
   );
 }

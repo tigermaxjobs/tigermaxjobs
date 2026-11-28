@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { currentUser } from '@/lib/supabase';
 import CareerAds from '@/lib/ads';
 import { MODES, JOB_FIELDS, JobCard, type JobRow } from '@/lib/ui';
+import { SearchForm } from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Jobs — Tigermax Jobs' };
@@ -28,11 +30,11 @@ export default async function Jobs({ searchParams }: { searchParams: { mode?: st
       <h1 className="h-lg">Find your next job.</h1>
       <p className="lead">Jobs in Zimbabwe, online and abroad. Or skip the searching: upload your CV once and we apply for you when you match.</p>
 
-      <form className="search" action="/jobs">
+      <SearchForm className="search" action="/jobs">
         <input name="q" placeholder="Job title, field or employer" defaultValue={term} aria-label="Search jobs" />
         {searchParams.mode && <input type="hidden" name="mode" value={searchParams.mode} />}
-        <button>Search</button>
-      </form>
+        <SubmitButton pending="Searching…">Search</SubmitButton>
+      </SearchForm>
 
       <div className="segmented" style={{ margin: '20px 0 26px' }}>
         <Link href={href()} className={!searchParams.mode ? 'on' : ''}>All</Link>

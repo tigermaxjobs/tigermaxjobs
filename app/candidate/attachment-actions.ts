@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { currentUser, adminClient } from '@/lib/supabase';
+import { done, fail as failTo, dbError, cameFrom } from '@/lib/flash';
 import { storeLetter, buildSuggestions, loadPrefs, FIELDS, type LetterDetails } from '@/lib/attachment';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -60,7 +61,8 @@ export async function setAttachmentStatus(f: FormData) {
   const { c } = await me();
   const status = s(f, 'status');
   if (!c || !STATUSES.includes(status)) fail('Please choose a status.');
-  await adminClient().from('attachment_suggestions').update({ status, updated_at: new Date().toISOString() }).eq('id', s(f, 'id')).eq('candidate_id', c!.id);
+  const { data: changed, error } = await adminClient().from('attachment_suggestions').update({ status, updated_at: new Date().toISOString() }).eq('id', s(f, 'id')).eq('candidate_id', c!.id).select('id');
+  if (error || !changed?.length) fail(dbError('save your progress'));
   revalidatePath('/candidate');
   back('progress=1');
 }
@@ -80,8 +82,11 @@ export async function refreshDirectory() {
 
 export async function setDoNotSuggest(f: FormData) {
   const db = await staff();
-  await db.from('attachment_orgs').update({ do_not_suggest: s(f, 'value') === 'true', updated_at: new Date().toISOString() }).eq('id', s(f, 'id'));
+  const off = s(f, 'value') === 'true';
+  const { data: changed, error } = await db.from('attachment_orgs').update({ do_not_suggest: off, updated_at: new Date().toISOString() }).eq('id', s(f, 'id')).select('id');
+  if (error || !changed?.length) failTo(cameFrom('/admin/attachments'), dbError('change that organisation'));
   revalidatePath('/admin/attachments');
+  done(cameFrom('/admin/attachments') + '#orgs', off ? 'This organisation will no longer be suggested to students.' : 'This organisation can be suggested again.');
 }
 
 // Staff add an organisation they know takes attachment students (optional: the directory fills itself without this).

@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { currentUser } from '@/lib/supabase';
 import { verifyEmployer, setJobStatus, sendApplication, addCredits } from '@/app/actions';
+import ActionForm, { SearchForm } from '@/lib/interaction/action-form';
+import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,16 +29,16 @@ export default async function Office({ searchParams }: { searchParams: Record<st
   const paidCv = (cvOrders || []).filter((o: any) => o.status === 'paid');
   return (
     <>
-      {searchParams.sent && <p className="notice">Application sent.</p>}
-      {searchParams.error && <p className="notice">{searchParams.error}</p>}
+      {searchParams.sent && <p className="notice" data-flash="ok" role="status">Application sent.</p>}
+      {searchParams.error && <p className="notice" data-flash="error" role="alert">{searchParams.error}</p>}
       <h1>Office</h1>
       <p className="muted">{candidates ?? 0} candidates · {live ?? 0} live jobs · <Link href="/admin/workshops">Workshops & event registrations ›</Link> · <Link href="/admin/assessments">Career Intelligence: orders, validation, evidence ›</Link> · <Link href="/admin/attachments">Attachment directory ›</Link></p>
 
       <h2 id="cv-bank">CV bank ({candidates ?? 0})</h2>
-      <form className="search" action="/admin#cv-bank" style={{ marginBottom: 14 }}>
+      <SearchForm className="search" action="/admin#cv-bank" style={{ marginBottom: 14 }}>
         <input name="q" placeholder="Search name, field or email" defaultValue={q} aria-label="Search candidates" />
-        <button>Search</button>
-      </form>
+        <SubmitButton pending="Searching…">Search</SubmitButton>
+      </SearchForm>
       <div className="card" style={{ overflowX: 'auto' }}><table><thead><tr><th>Candidate</th><th>Contact</th><th>Fields</th><th>Wants</th></tr></thead><tbody>
         {(bank || []).map((c: any) => <tr key={c.id}>
           <td><b>{c.full_name}</b><div className="muted">{c.headline}{c.location ? ` · ${c.location}` : ''}</div></td>
@@ -71,7 +73,7 @@ export default async function Office({ searchParams }: { searchParams: Record<st
           <td>{a.jobs?.title}<div className="muted">{a.jobs?.employer_name}{a.jobs?.closes ? ` · closes ${a.jobs.closes}` : ''}</div></td>
           <td>{a.score}%<div className="muted">{a.why}</div></td>
           <td>{a.jobs?.apply_email
-            ? <form action={sendApplication}><input type="hidden" name="id" value={a.id} /><button>Send email</button></form>
+            ? <ActionForm action={sendApplication}><input type="hidden" name="id" value={a.id} /><SubmitButton pending="Sending email…" confirm={{ title: 'Send this application now?', body: "The email goes to the employer from the candidate's Tigermax address. It cannot be unsent.", confirmLabel: 'Send email' }}>Send email</SubmitButton></ActionForm>
             : a.jobs?.apply_url ? <a href={a.jobs.apply_url} target="_blank" rel="noreferrer">Apply online</a> : <span className="muted">{a.jobs?.apply_method}</span>}</td>
         </tr>)}
       </tbody></table></div>
@@ -81,10 +83,10 @@ export default async function Office({ searchParams }: { searchParams: Record<st
         {(employers || []).map((e: any) => <tr key={e.id}>
           <td><b>{e.name}</b><div className="muted">{e.reg_number} · {e.contact_name} · {e.contact_phone} · {e.contact_email}</div></td>
           <td>{e.listing_credits} credits
-            <form action={addCredits} className="row"><input type="hidden" name="id" value={e.id} />
-              <input name="credits" type="number" min="1" defaultValue={1} style={{ width: 70 }} /><button className="ghost">Add (paid offline)</button></form></td>
-          <td><form action={verifyEmployer}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="verified" value={String(!e.verified)} />
-            <button className={e.verified ? 'ghost' : 'gold'}>{e.verified ? 'Unverify' : 'Verify'}</button></form></td>
+            <ActionForm action={addCredits} className="row"><input type="hidden" name="id" value={e.id} />
+              <input name="credits" type="number" min="1" defaultValue={1} style={{ width: 70 }} /><SubmitButton pending="Adding…" confirm={{ title: 'Add listing credits?', body: 'Only do this once the offline payment has been received.', confirmLabel: 'Add credits' }} className="ghost">Add (paid offline)</SubmitButton></ActionForm></td>
+          <td><ActionForm action={verifyEmployer}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="verified" value={String(!e.verified)} />
+            <SubmitButton pending="Saving…" confirm={e.verified ? { title: 'Remove verification?', body: 'This employer will not be able to publish new jobs until verified again.', confirmLabel: 'Unverify', danger: true } : undefined} className={e.verified ? 'ghost' : 'gold'}>{e.verified ? 'Unverify' : 'Verify'}</SubmitButton></ActionForm></td>
         </tr>)}
       </tbody></table></div>
 
@@ -92,7 +94,7 @@ export default async function Office({ searchParams }: { searchParams: Record<st
       <div className="card"><table><tbody>
         {(pending || []).map((j: any) => <tr key={j.id}>
           <td><Link href={`/jobs/${j.id}`}>{j.title}</Link><div className="muted">{j.employer_name} · {j.status}</div></td>
-          <td><form action={setJobStatus}><input type="hidden" name="id" value={j.id} /><input type="hidden" name="status" value="live" /><button>Publish</button></form></td>
+          <td><ActionForm action={setJobStatus}><input type="hidden" name="id" value={j.id} /><input type="hidden" name="status" value="live" /><SubmitButton pending="Publishing…">Publish</SubmitButton></ActionForm></td>
         </tr>)}
       </tbody></table></div>
     </>

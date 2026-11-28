@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { currentUser } from '@/lib/supabase';
 import { settlePayment } from '@/lib/payments';
 import { CANDIDATE_FEES, PLANS } from '@/lib/plans';
+import AutoRefresh from '@/lib/interaction/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Payment status — Tigermax Jobs', robots: { index: false } };
@@ -26,7 +27,7 @@ export default async function PayStatus({ params, searchParams }: { params: { re
   return (
     <div className="auth" style={{ maxWidth: 560 }}>
       <p className="eyebrow">Payment {pay.reference}</p>
-      <h1 className="h-lg" style={{ fontSize: 'clamp(30px,5vw,44px)' }}>
+      <h1 className="h-lg" style={{ fontSize: 'clamp(30px,5vw,44px)' }} role="status">
         {paid ? 'Payment received.' : failed ? 'Payment not completed.' : 'Waiting for Paynow…'}
       </h1>
       <div className="card stack">
@@ -35,10 +36,11 @@ export default async function PayStatus({ params, searchParams }: { params: { re
           ? <p style={{ margin: 0 }}>{fee?.after || 'Your listing credit has been added to your account.'}</p>
           : failed
             ? <p style={{ margin: 0 }}>The payment was {status}. No money was taken for this attempt. You can try again.</p>
-            : <p style={{ margin: 0 }}>Paynow has not confirmed this payment yet. If you approved it on your phone, wait a minute and refresh this page. Status: <b>{status}</b>.</p>}
+            : <><p style={{ margin: 0 }}>Paynow has not confirmed this payment yet. If you approved it on your phone, this page updates by itself as soon as Paynow confirms. Status reported by Paynow: <b>{status}</b>.</p>
+                <AutoRefresh what="payment" /></>}
         <div className="row">
           <Link className="btn gold" href={back}>Back to {back.startsWith('/employer') ? 'my dashboard' : back === '/candidate' ? 'my dashboard' : 'where I was'}</Link>
-          {!paid && !failed && <Link className="btn ghost" href={here}>Refresh</Link>}
+          {!paid && !failed && <a className="btn ghost" href={here}>Check now</a>}
           {failed && <Link className="btn ghost" href={retry}>Try again</Link>}
         </div>
       </div>

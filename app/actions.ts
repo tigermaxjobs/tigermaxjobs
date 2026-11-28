@@ -8,6 +8,7 @@ import { paynow, payerEmail, siteUrl } from '@/lib/paynow';
 import { sendPrepared } from '@/lib/apply';
 import { extractCvText } from '@/lib/cvtext';
 import { looksLikeAttachmentLetter, storeLetter } from '@/lib/attachment';
+import { done, fail, dbError, cameFrom } from '@/lib/flash';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const list = (v: string) => v.split(/\n|;/).map(x => x.trim()).filter(Boolean);
@@ -217,13 +218,19 @@ export async function applyToJob(f: FormData) {
   if (!c) redirect('/candidate?error=' + encodeURIComponent('Complete your CV profile first.'));
   const job_id = s(f, 'job_id');
   // Platform jobs go straight into the employer's pipeline; external jobs are queued for the office/auto-apply.
-  const { data: job } = await sb.from('jobs').select('apply_method').eq('id', job_id).single();
-  await sb.from('applications').upsert({
+  const { data: job } = await sb.from('jobs').select('apply_method, status').eq('id', job_id).maybeSingle();
+  if (!job) fail('/jobs', 'That job is no longer listed.');
+  const { data: already } = await sb.from('applications').select('id').eq('job_id', job_id).eq('candidate_id', c.id).maybeSingle();
+  if (already) done('/candidate', 'You have already applied for this job. Follow it under My applications.');
+  // The application is only reported as recorded once the database has confirmed the new row.
+  const { error } = await sb.from('applications').upsert({
     job_id, candidate_id: c.id,
     stage: job?.apply_method === 'platform' ? 'applied' : 'matched',
     sent_via: job?.apply_method === 'platform' ? 'platform' : null,
     sent_at: job?.apply_method === 'platform' ? new Date().toISOString() : null,
   }, { onConflict: 'job_id,candidate_id', ignoreDuplicates: true });
+  if (error) fail(`/jobs/${job_id}`, dbError('record your application'));
+  revalidatePath('/candidate');
   redirect('/candidate?applied=1');
 }
 
@@ -253,7 +260,11 @@ export async function postJob(f: FormData) {
     closes: s(f, 'closes') || null, apply_method: 'platform', status: canPublish ? 'live' : 'pending_payment',
   });
   if (error) redirect('/employer?error=' + encodeURIComponent(error.message));
-  if (canPublish) await adminClient().from('employers').update({ listing_credits: e.listing_credits - 1 }).eq('id', e.id);
+  if (canPublish) {
+    const used = await adminClient().from('employers').update({ listing_credits: e.listing_credits - 1 }).eq('id', e.id);
+    if (used.error) console.error('postJob: job is live but the listing credit was not deducted', e.id, used.error.message);
+  }
+  revalidatePath('/employer');
   redirect(canPublish ? '/employer?posted=1' : '/employer/billing?need=1');
 }
 
@@ -262,8 +273,12 @@ export async function updateStage(f: FormData) {
   const id = s(f, 'id');
   const patch: any = { stage: s(f, 'stage'), employer_notes: s(f, 'notes') || null };
   if (s(f, 'interview_at')) patch.interview_at = new Date(s(f, 'interview_at')).toISOString();
-  await sb.from('applications').update(patch).eq('id', id);
-  revalidatePath('/employer/jobs/' + s(f, 'job_id'));
+  const page = '/employer/jobs/' + s(f, 'job_id');
+  if (s(f, 'interview_at') && Number.isNaN(new Date(s(f, 'interview_at')).getTime())) fail(page, 'Please enter a valid interview date and time.');
+  const { data: changed, error } = await sb.from('applications').update(patch).eq('id', id).select('id');
+  if (error || !changed?.length) fail(page, dbError('update this applicant'));
+  revalidatePath(page);
+  done(page, 'Applicant updated.');
 }
 
 export async function startPayment(f: FormData) {
@@ -323,14 +338,19 @@ async function requireStaff() {
 
 export async function verifyEmployer(f: FormData) {
   await requireStaff();
-  await userClient().from('employers').update({ verified: s(f, 'verified') === 'true' }).eq('id', s(f, 'id'));
+  const verified = s(f, 'verified') === 'true';
+  const { data: changed, error } = await userClient().from('employers').update({ verified }).eq('id', s(f, 'id')).select('id');
+  if (error || !changed?.length) fail(cameFrom('/admin'), dbError('change the verification'));
   revalidatePath('/admin');
+  done(cameFrom('/admin'), verified ? 'Employer verified.' : 'Verification removed.');
 }
 
 export async function setJobStatus(f: FormData) {
   await requireStaff();
-  await userClient().from('jobs').update({ status: s(f, 'status') }).eq('id', s(f, 'id'));
+  const { data: changed, error } = await userClient().from('jobs').update({ status: s(f, 'status') }).eq('id', s(f, 'id')).select('id');
+  if (error || !changed?.length) fail(cameFrom('/admin'), dbError('change the job status'));
   revalidatePath('/admin');
+  done(cameFrom('/admin'), s(f, 'status') === 'live' ? 'Job published.' : 'Job status updated.');
 }
 
 // Sends one prepared application by email from the candidate's Tigermax address.
@@ -346,7 +366,13 @@ export async function addCredits(f: FormData) {
   await requireStaff();
   const db = adminClient();
   const id = s(f, 'id');
-  const { data: e } = await db.from('employers').select('listing_credits').eq('id', id).single();
-  await db.from('employers').update({ listing_credits: (e?.listing_credits ?? 0) + Number(s(f, 'credits') || 0) }).eq('id', id);
+  const add = Math.floor(Number(s(f, 'credits') || 0));
+  if (!(add >= 1)) fail(cameFrom('/admin'), 'Enter how many listing credits to add (1 or more).');
+  const { data: e, error: e1 } = await db.from('employers').select('listing_credits').eq('id', id).single();
+  if (e1 || !e) fail(cameFrom('/admin'), dbError('find that employer'));
+  const total = (e!.listing_credits ?? 0) + add;
+  const { data: changed, error } = await db.from('employers').update({ listing_credits: total }).eq('id', id).select('id');
+  if (error || !changed?.length) fail(cameFrom('/admin'), dbError('add the credits'));
   revalidatePath('/admin');
+  done(cameFrom('/admin'), `${add} listing credit${add === 1 ? '' : 's'} added. The employer now has ${total}.`);
 }
