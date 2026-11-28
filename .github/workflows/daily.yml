@@ -1,1 +1,29 @@
+name: Daily job
 
+# Calls the site's daily job: closes expired adverts, refreshes the attachment
+# directory, and runs matching and auto-apply. 04:00 UTC is 06:00 in Harare.
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+# SITE_URL (for example https://tigermaxjobs.com) and CRON_SECRET (same value as in Render).
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake the site
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: curl -sS -o /dev/null --max-time 120 --retry 3 --retry-delay 15 --retry-all-errors "${SITE_URL%/}/" || true
+      - name: Run the daily job
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 330 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${SITE_URL%/}/api/cron/daily"
