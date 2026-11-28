@@ -5,6 +5,7 @@ import { saveCandidate, setHireStatus, saveNotes } from '@/app/actions';
 import { CANDIDATE_FEES } from '@/lib/plans';
 import CareerSection from './career';
 import CareerAds from '@/lib/ads';
+import AttachmentSection from './attachment';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,8 @@ export default async function Candidate({ searchParams }: { searchParams: Record
           <button className="gold">Confirm my status</button>
         </form>
       </>}
+
+      <AttachmentSection userId={user.id} candidate={c} searchParams={searchParams} />
 
       <h2>My applications</h2>
       <div className="card">
