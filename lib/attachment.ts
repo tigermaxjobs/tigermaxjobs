@@ -102,6 +102,35 @@ export async function storeLetter(userId: string, candidateId: string, file: Fil
   return { error: error?.message, details };
 }
 
+// Saves a CV file against the candidate (private bucket, text extracted for matching). Used wherever a CV can arrive.
+export async function storeCv(userId: string, candidateId: string, file: File) {
+  const db = adminClient();
+  const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
+  const path = `${userId}/cv-${Date.now()}.${ext}`;
+  const up = await db.storage.from('cvs').upload(path, file, { upsert: true, contentType: file.type });
+  if (up.error) return { error: up.error.message };
+  const text = await extractCvText(file);
+  const { error } = await db.from('candidates').update({ cv_path: path, ...(text ? { cv_text: text } : {}) }).eq('id', candidateId).eq('user_id', userId);
+  return { error: error?.message };
+}
+
+const real = (f: File | null | undefined) => (f && f.size > 0 ? f : null);
+const isLetterFile = async (f: File | null) => !!f && f.size <= 5 * 1024 * 1024 && /\.(pdf|docx?)$/i.test(f.name) && looksLikeAttachmentLetter(await extractCvText(f));
+
+// A student may upload a CV and a school letter together, in either box. Works out which is which:
+// a letter dropped in the CV box becomes the letter, and two files put in each other's boxes are swapped.
+export async function sortDocuments(cvIn: File | null | undefined, letterIn: File | null | undefined): Promise<{ cv: File | null; letter: File | null }> {
+  const cv = real(cvIn), letter = real(letterIn);
+  if (!cv) return { cv: null, letter };
+  if (!(await isLetterFile(cv))) return { cv, letter };
+  if (!letter) return { cv: null, letter: cv };
+  if (await isLetterFile(letter)) return { cv: null, letter };   // both are letters: keep the one in the letter box
+  return { cv: letter, letter: cv };
+}
+
+export const LETTER_TYPES = /\.(pdf|docx|jpe?g|png|webp)$/i;
+export const CV_TYPES = /\.(pdf|docx?)$/i;
+
 // ---------- Matching ----------
 
 // Typical work setting of each field, on the same two scales as the Workplace Preferences test:
