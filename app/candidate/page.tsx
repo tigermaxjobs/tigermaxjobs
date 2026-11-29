@@ -168,6 +168,9 @@ export default async function Candidate({ searchParams }: { searchParams: Record
         <label>Upload CV (PDF or Word, max 5 MB){c?.cv_path && <span className="muted"> - a CV is already on file; upload only to replace it</span>}
           <FileField name="cv" accept=".pdf,.doc,.docx" maxMB={5} what="CV" />
         </label>
+        <label>Looking for attachment? Upload the letter from your school, college or university as well (optional; PDF, Word or a clear photo, max 5 MB){c?.attachment_letter_path && <span className="muted"> - a letter is already on file; upload only to replace it</span>}
+          <FileField name="letter" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" maxMB={5} what="letter" />
+        </label>
         <label>Or type / paste your CV (experience, education, skills, referees)<textarea name="cv_text" defaultValue={c?.cv_text ?? ''} /></label>
         {!c && <label>Anything else that strengthens your CV (optional)<textarea name="candidate_notes" placeholder="e.g. a course you are finishing, a driver's licence, volunteer work, availability date" /></label>}
         <label className="row" style={{ display: 'flex' }}><input type="checkbox" name="auto_apply" defaultChecked={c?.auto_apply ?? false} style={{ width: 'auto' }} />

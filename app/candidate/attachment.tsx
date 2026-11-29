@@ -28,6 +28,8 @@ export default async function AttachmentSection({ userId, candidate, searchParam
     <>
       <h2 id="attachment">Attachment placement</h2>
       {searchParams.letter === '1' && <p className="notice" data-flash="ok" role="status">We have read your attachment letter. Check the details below and confirm them.</p>}
+      {searchParams.cv === '1' && <p className="notice" data-flash="ok" role="status">Your CV is saved on your account as well.</p>}
+      {searchParams.cv === '0' && <p className="notice" data-flash="error" role="alert">Your letter is saved, but we could not save your CV. Please upload the CV again under &ldquo;My CV profile&rdquo;.</p>}
       {searchParams.letter === '0' && <p className="notice" data-flash="error" role="alert">That document does not look like an attachment letter from a school, college or university. Please upload the letter your institution gave you.</p>}
       {searchParams.details && <p className="notice" data-flash="ok" role="status">Your attachment details are saved.</p>}
       {searchParams.found && <p className="notice" data-flash={Number(searchParams.found) > 0 ? 'ok' : 'info'} role="status">{Number(searchParams.found) > 0 ? `We found ${searchParams.found} organisation${searchParams.found === '1' ? '' : 's'} for you.` : 'There are no new organisations for your field this month. We add more every day, so check again soon.'}</p>}
@@ -47,7 +49,11 @@ export default async function AttachmentSection({ userId, candidate, searchParam
                 <label>Attachment letter from your institution (PDF, Word or a clear photo, max 5 MB)
                   <FileField name="letter" accept=".pdf,.docx,.jpg,.jpeg,.png,.webp" maxMB={5} required what="letter" />
                 </label>
-                <SubmitButton className="gold" label="Upload my letter" pending="Uploading and reading your letter…" />
+                <label>Your CV (optional; PDF or Word, max 5 MB){candidate.cv_path ? <span className="muted"> - a CV is already on file; upload only to replace it</span> : <span className="muted"> - organisations expect a CV with your application, so add it here if you have one</span>}
+                  <FileField name="cv" accept=".pdf,.doc,.docx" maxMB={5} what="CV" />
+                </label>
+                <p className="muted" style={{ margin: 0 }}>Both documents are kept on this one account. If you put them in the wrong boxes we sort them for you.</p>
+                <SubmitButton className="gold" label="Upload" pending="Uploading and reading your documents…" />
               </ActionForm>}
         </>}
 
