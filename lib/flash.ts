@@ -21,7 +21,7 @@ export const fail = (path: string, msg: string): never => redirect(withParam(pat
 export const dbError = (what: string) => `We could not ${what}. Nothing was changed. Please try again, and WhatsApp the office on +263 77 133 1008 if it keeps happening.`;
 
 // One-time result flags used around the site; dropped when an action sends the person back to the page they were on.
-const ONE_TIME = ['ok', 'error', 'saved', 'sent', 'refreshed', 'added', 'posted', 'status', 'notes', 'applied', 'progress', 'details', 'found', 'letter', 'claimed', 'new', 'welcome', 'pw'];
+const ONE_TIME = ['ok', 'error', 'saved', 'sent', 'refreshed', 'added', 'posted', 'status', 'notes', 'applied', 'progress', 'details', 'found', 'letter', 'cv', 'student', 'claimed', 'new', 'welcome', 'pw'];
 /**
  * The page the action was sent from (path and filters such as ?q=), so staff keep their search and place
  * in a list after pressing a button. Falls back to `fallback` when the browser did not say.
