@@ -7,7 +7,7 @@ import { PLANS, PlanKey, CANDIDATE_FEES, type CandidateFeeKey } from '@/lib/plan
 import { paynow, payerEmail, siteUrl } from '@/lib/paynow';
 import { sendPrepared } from '@/lib/apply';
 import { extractCvText } from '@/lib/cvtext';
-import { looksLikeAttachmentLetter, storeLetter } from '@/lib/attachment';
+import { sortDocuments, storeLetter, LETTER_TYPES } from '@/lib/attachment';
 import { done, fail, dbError, cameFrom } from '@/lib/flash';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -133,11 +133,13 @@ export async function saveCandidate(f: FormData) {
   const { data: existing } = await sb.from('candidates').select('id, apply_alias, cv_path').eq('user_id', user.id).maybeSingle();
   let cv_path = existing?.cv_path ?? null;
   let extracted = '';
-  const file = f.get('cv') as File | null;
-  // A school attachment letter uploaded in the CV slot is kept as the attachment letter, not as the CV.
-  let letterFile: File | null = null;
-  if (file && file.size > 0 && file.size <= 5 * 1024 * 1024 && looksLikeAttachmentLetter(await extractCvText(file))) letterFile = file;
-  if (file && file.size > 0 && !letterFile) {
+  // The CV and the school attachment letter can be uploaded together, in either box: a letter put in the CV box
+  // is kept as the attachment letter, not as the CV, and both end up on this one account.
+  const sorted = await sortDocuments(f.get('cv') as File | null, f.get('letter') as File | null);
+  const file = sorted.cv, letterFile = sorted.letter;
+  if (letterFile && letterFile.size > 5 * 1024 * 1024) redirect('/candidate?error=' + encodeURIComponent('The attachment letter must be under 5 MB.'));
+  if (letterFile && !LETTER_TYPES.test(letterFile.name)) redirect('/candidate?error=' + encodeURIComponent('Upload the attachment letter as a PDF, Word (.docx) file or a clear photo (JPG or PNG).'));
+  if (file) {
     extracted = await extractCvText(file);
     if (file.size > 5 * 1024 * 1024) redirect('/candidate?error=' + encodeURIComponent('CV must be under 5 MB.'));
     const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
@@ -173,7 +175,7 @@ export async function saveCandidate(f: FormData) {
   revalidatePath('/candidate');
   if (letterFile) {
     const { data: saved } = await sb.from('candidates').select('id').eq('user_id', user.id).maybeSingle();
-    if (saved) { await storeLetter(user.id, saved.id, letterFile); redirect('/candidate?letter=1#attachment'); }
+    if (saved) { const r = await storeLetter(user.id, saved.id, letterFile); redirect(`/candidate?saved=1&letter=${r.details?.is_letter ? 1 : 0}#attachment`); }
   }
   redirect('/candidate?saved=1');
 }
