@@ -89,7 +89,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAggAAAB9CAYAAADHjJs4AA
 const SB_URL="https://xeuafcjwqugumehjahnv.supabase.co";
 const SB_KEY="sb_publishable_LdO-ArEWQtJmEVJJ60iVyA_OM5flJ6e";
 let sb=null;
-const S={me:null,team:[],cands:[],comps:[],acts:[],workshops:[],reports:[],view:"today",
+const S={qctx:"local",me:null,team:[],cands:[],comps:[],acts:[],workshops:[],reports:[],view:"today",
   cf:{q:"",call:"queue",stage:"",gaps:"gaps",mine:"all",page:0},
   kf:{local:{q:"",stage:"",hire:"",page:0},international:{q:"",stage:"",hire:"",page:0}},
   xf:{q:"",stage:"active",page:0},itab:"cases",rdate:null};
@@ -190,6 +190,19 @@ function route(){
 }
 const M=()=>$("#main");
 
+/* ---------- queues ---------- */
+const ACT=["enquiry","registered","documents","applying","interview","offer","visa","ticket"],CLOSED=["signed","lost","not_now"];
+const mine=x=>!x.assigned_to||x.assigned_to===S.me.user_id;
+const mineFirst=(a,b)=>((b.assigned_to===S.me.user_id)-(a.assigned_to===S.me.user_id));
+function dueRank(x){const t=x.next_action_at?new Date(x.next_action_at).getTime():null;if(t!=null&&t<=Date.now()+864e5)return 0;if(t!=null)return 3;return x.last_contact_at?2:1}
+const hasC=k=>(k.phone||k.email)?1:0;
+function candQueue(skip){return candList({q:"",call:"queue",stage:"",gaps:"gaps",mine:"all"}).filter(c=>mine(c)&&c.id!==skip).sort(mineFirst)}
+function compQueue(track,skip){return S.comps.filter(k=>k.track===track&&mine(k)&&k.id!==skip&&!CLOSED.includes(k.stage)&&dueRank(k)<3)
+  .sort((a,b)=>mineFirst(a,b)||dueRank(a)-dueRank(b)||hasC(b)-hasC(a)||new Date(a.last_contact_at||0)-new Date(b.last_contact_at||0)||(b.open_jobs-a.open_jobs)||a.name.localeCompare(b.name))}
+function caseQueue(skip){return S.cands.filter(c=>ACT.includes(c.intl_stage)&&mine(c)&&c.id!==skip&&c.call_status!=="do_not_call"&&dueRank(c)<3)
+  .sort((a,b)=>mineFirst(a,b)||dueRank(a)-dueRank(b)||new Date(a.last_contact_at||0)-new Date(b.last_contact_at||0)||String(a.full_name).localeCompare(String(b.full_name)))}
+function nextComp(track,skip){const q=compQueue(track,skip);q.length?openComp(q[0].id):toast("Nothing left in your queue. Ask a manager to assign more.")}
+function nextCase(skip){const q=caseQueue(skip);q.length?openCand(q[0].id,"intl"):toast("No international cases in your queue.")}
 /* ---------- today ---------- */
 function due(list){const e=dayEnd();return list.filter(x=>x.next_action_at&&new Date(x.next_action_at)<e&&(isMgr()||!x.assigned_to||x.assigned_to===S.me.user_id))}
 function vToday(){
@@ -208,12 +221,13 @@ function vToday(){
    <div class="tile"><b>${dc.length+dk.length}</b><span>Follow-ups due</span></div>
    <div class="tile"><b>${S.acts.length}</b><span>Team contacts logged today</span></div>
    <div class="tile"><b>${queue.toLocaleString()}</b><span>Candidates with gaps still to call</span></div></div>
-  <div class="bar"><button class="btn gold" id="cn">Call next candidate</button><a class="btn ghost" href="#companies" style="text-decoration:none">Open employer list</a><a class="btn ghost" href="#international" style="text-decoration:none">International cases</a></div>
+  <div class="bar"><button class="btn gold" id="cn">Call next candidate</button><button class="btn" id="kn">Contact next employer</button><button class="btn" id="xn">Contact next international case</button><button class="btn" id="pn">Contact next partner abroad</button></div>
   <h3>Follow-ups due today or overdue</h3>
   <div class="tw">${dc.length+dk.length?`<table><thead><tr><th>Who</th><th>Action</th><th>When</th></tr></thead><tbody>${dc.map(x=>li(x,"c")).join("")}${dk.map(x=>li(x,"k")).join("")}</tbody></table>`:`<div class="empty">No follow-ups due. Set a next action when you log a call and it shows here on the day.</div>`}</div>
   <h3>Team scoreboard today</h3>
   <div class="tw"><table><thead><tr><th>Staff</th><th>Calls</th><th>Reached</th><th>Emails</th><th>WhatsApp/SMS</th><th>Meetings</th><th>Candidate contacts</th><th>Company contacts</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  $("#cn").onclick=()=>{const q=candList(Object.assign({},S.cf,{q:"",call:"queue",stage:"",gaps:"gaps",mine:"all"}));q.length?openCand(q[0].id):toast("The call queue is empty.")};
+  $("#cn").onclick=()=>{const q=candQueue();q.length?openCand(q[0].id,"local"):toast("The call queue is empty.")};
+  $("#kn").onclick=()=>nextComp("local");$("#pn").onclick=()=>nextComp("international");$("#xn").onclick=()=>nextCase();
   $$("tr.row",M()).forEach(r=>r.onclick=()=>r.dataset.k==="c"?openCand(r.dataset.id):openComp(r.dataset.id));
 }
 
@@ -258,7 +272,7 @@ function vCands(){
   $("#fq").oninput=e=>{f.q=e.target.value;clearTimeout(vCands.t);vCands.t=setTimeout(()=>{re();const i=$("#fq");i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)};
   $("#fc").onchange=e=>{f.call=e.target.value;re()};$("#fs").onchange=e=>{f.stage=e.target.value;re()};$("#fg").onchange=e=>{f.gaps=e.target.value;re()};$("#fm").onchange=e=>{f.mine=e.target.value;re()};
   $$("[data-pg]",M()).forEach(b=>b.onclick=()=>{f.page+=+b.dataset.pg;vCands();scrollTo(0,0)});
-  $$("tr.row",M()).forEach(r=>r.onclick=()=>openCand(r.dataset.id));
+  $$("tr.row",M()).forEach(r=>r.onclick=()=>openCand(r.dataset.id,"local"));
   $("#addc").onclick=addCandForm;
 }
 function openDrawer(html){const d=$("#drawer");d.innerHTML=html;d.classList.add("open");$("#shade").classList.add("open");d.scrollTop=0}
@@ -279,7 +293,7 @@ function addCandForm(){
     if($("#no").checked)ck(await sb.from("crm_candidate_status").upsert({candidate_id:id,intl_stage:"enquiry",updated_by:S.me.user_id}));
     const row=ck(await sb.from("crm_candidates_v").select("*").eq("id",id).single());S.cands.push(row);toast("Candidate added.");openCand(id)});
 }
-async function openCand(id){
+async function openCand(id,ctx){if(ctx)S.qctx=ctx;
   const c=S.cands.find(x=>x.id===id);if(!c)return;
   openDrawer(`<div class="dh"><h2>${esc(c.full_name)}</h2><button class="btn ghost sm" id="dx">Close</button></div><div class="empty">Loading record…</div>`);
   $("#dx").onclick=closeDrawer;
@@ -354,11 +368,11 @@ async function openCand(id){
     const when=$("#lw").value?new Date($("#lw").value).toISOString():null,na=$("#la").value.trim()||null;
     const topics=$$("#lt input:checked").map(i=>i.value);
     const cmap={"Reached":"reached","No answer":"no_answer","Call back requested":"call_back","Wrong number":"wrong_number","Do not call":"do_not_call"};
-    let cs=st.call_status;if(kind==="call"&&cmap[out])cs=cmap[out];else if(out==="Reached"||out==="Do not call"||out==="Call back requested")cs=cmap[out];
-    const a=ck(await sb.from("crm_activities").insert({kind,track:st.intl_stage!=="none"&&topics.includes("Working abroad")?"international":"local",candidate_id:id,outcome:out,topics,summary:$("#ln").value.trim()||null,next_action:na,next_action_at:when,created_by:S.me.user_id,created_by_name:S.me.full_name}).select().single());
+    let cs=st.call_status;if(S.qctx==="intl"){if(out==="Do not call"||out==="Wrong number")cs=cmap[out]}else if(kind==="call"&&cmap[out])cs=cmap[out];else if(out==="Reached"||out==="Do not call"||out==="Call back requested")cs=cmap[out];
+    const a=ck(await sb.from("crm_activities").insert({kind,track:S.qctx==="intl"||(st.intl_stage!=="none"&&topics.includes("Working abroad"))?"international":"local",candidate_id:id,outcome:out,topics,summary:$("#ln").value.trim()||null,next_action:na,next_action_at:when,created_by:S.me.user_id,created_by_name:S.me.full_name}).select().single());
     await saveStatus({call_status:cs,local_stage:$("#ls").value,gap_answers:gaps,next_action:when?na||"Follow up":null,next_action_at:when,assigned_to:$("#lu").value||null,last_contact_at:new Date().toISOString(),attempts:(st.attempts||0)+(kind==="note"?0:1)});
     S.acts.unshift(a);toast("Contact saved.");
-    if(next){const q=candList(S.cf).filter(x=>x.id!==id);if(q.length)return openCand(q[0].id);toast("Saved. The queue is empty.")}
+    if(next){const q=S.qctx==="intl"?caseQueue(id):candQueue(id);if(q.length)return openCand(q[0].id);toast("Saved. The queue is empty.")}
     openCand(id)};
   $("#lsave").onclick=e=>busy(e.target,()=>logIt(false));$("#lnext").onclick=e=>busy(e.target,()=>logIt(true));
   $("#isave").onclick=e=>busy(e.target,async()=>{const t=$("#it").value.trim();if(!t)throw new Error("Type what you are inviting them to.");const k=$("#ik").value;
@@ -385,7 +399,7 @@ function histHtml(a){return `<div class="hist"><b>${esc(L.kind[a.kind]||a.kind)}
 /* ---------- companies ---------- */
 function compList(track){const f=S.kf[track],q=f.q.trim().toLowerCase();
   return S.comps.filter(k=>k.track===track&&(!q||((k.name||"")+" "+(k.sector||"")+" "+(k.country||"")+" "+(k.contact_name||"")+" "+(k.sample_roles||[]).join(" ")).toLowerCase().includes(q))
-    &&(!f.stage||k.stage===f.stage)&&(!f.hire||(f.hire==="open"?k.open_jobs>0:f.hire==="expired"?k.open_jobs===0&&k.total_jobs>0:f.hire==="contact"?(k.phone||k.email):f.hire==="research"?/^Research/.test(k.source||""):f.hire==="mandate"?(k.services||[]).includes("Workforce mandate"):true)))
+    &&(!f.stage||k.stage===f.stage)&&(!f.hire||(f.hire==="open"?k.open_jobs>0:f.hire==="expired"?k.open_jobs===0&&k.total_jobs>0:f.hire==="contact"?(k.phone||k.email):f.hire==="research"?/^Research/.test(k.source||""):f.hire==="mandate"?(k.services||[]).includes("Workforce mandate"):true))&&(!f.mine||f.mine==="all"||(f.mine==="mine"?k.assigned_to===S.me.user_id:!k.assigned_to)))
    .sort((a,b)=>(b.open_jobs-a.open_jobs)||(b.total_jobs-a.total_jobs)||a.name.localeCompare(b.name))}
 function compsHtml(track){
   const f=S.kf[track],all=S.comps.filter(k=>k.track===track),list=compList(track),rows=list.slice(f.page*PAGE,f.page*PAGE+PAGE);
@@ -393,7 +407,7 @@ function compsHtml(track){
   return `<div class="chips" style="margin:10px 0"><span class="chip ${f.stage===""?"on":""}" data-st="">All<i>${all.length}</i></span>${Object.entries(L.kstage).map(([k,v])=>`<span class="chip ${f.stage===k?"on":""}" data-st="${k}">${esc(v)}<i>${cnt(k)}</i></span>`).join("")}</div>
   <div class="bar"><div class="grow"><label for="kq">Search company, sector, role</label><input id="kq" value="${esc(f.q)}"></div>
    <div><label for="kh">Show</label><select id="kh">${opts(Object.assign({open:"Hiring now",expired:"Adverts expired",contact:"Has phone or email"},track==="international"?{research:"Approved to hire foreign workers (research)",mandate:"Mandate prospects"}:{}),f.hire,"All companies")}</select></div>
-   <div><button class="btn ghost" id="addk">Add company</button></div></div>
+   <div><label for="km">Assigned</label><select id="km">${opts({all:"Anyone",mine:"Mine",none:"Unassigned"},f.mine||"all")}</select></div><div><button class="btn gold" id="nextk">Contact next ${track==="local"?"employer":"partner"}</button> <button class="btn ghost" id="addk">Add company</button></div></div>
   <div class="tw"><table><thead><tr><th>Company</th><th>${track==="local"?"Sector":"Country"}</th><th>Open jobs</th><th>Contact</th><th>Stage</th><th>Pitching</th><th>Next action</th></tr></thead><tbody>
   ${rows.map(k=>`<tr class="row" data-id="${k.id}"><td><b>${esc(k.name)}</b><div class="sub">${(k.sample_roles||[]).slice(0,2).map(esc).join(" · ")}</div></td>
    <td>${esc(track==="local"?k.sector||"":k.country||"")}</td><td class="n">${k.open_jobs} <span class="sub">of ${k.total_jobs}</span></td>
@@ -405,7 +419,7 @@ function compsHtml(track){
 function bindComps(track,redraw){const f=S.kf[track];
   $$("[data-st]",M()).forEach(c=>c.onclick=()=>{f.stage=c.dataset.st;f.page=0;redraw()});
   $("#kq").oninput=e=>{f.q=e.target.value;clearTimeout(bindComps.t);bindComps.t=setTimeout(()=>{f.page=0;redraw();const i=$("#kq");i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)};
-  $("#kh").onchange=e=>{f.hire=e.target.value;f.page=0;redraw()};
+  $("#kh").onchange=e=>{f.hire=e.target.value;f.page=0;redraw()};$("#km").onchange=e=>{f.mine=e.target.value;f.page=0;redraw()};$("#nextk").onclick=()=>nextComp(track);
   $$("[data-pg]",M()).forEach(b=>b.onclick=()=>{f.page+=+b.dataset.pg;redraw();scrollTo(0,0)});
   $$("tr.row",M()).forEach(r=>r.onclick=()=>openComp(r.dataset.id));
   $("#addk").onclick=()=>busy(null,async()=>{const k=ck(await sb.from("crm_companies").insert({name:"New company",name_key:"new"+Date.now(),track,country:track==="local"?"Zimbabwe":null,source:"manual",created_by:S.me.user_id}).select().single());S.comps.push(k);openComp(k.id)});
@@ -436,7 +450,7 @@ async function openComp(id){
    <label style="margin-top:10px">Discussed</label><div class="checks" id="lt">${L.ktopics.map(t=>`<label><input type="checkbox" value="${esc(t)}"> ${esc(t)}</label>`).join("")}</div>
    <label style="margin-top:10px">Notes</label><textarea id="ln" placeholder="Who you spoke to, what they said, objections"></textarea>
    <div class="grid2" style="margin-top:10px"><div><label>Next action</label><input id="la" value="${esc(k.next_action||"")}" placeholder="e.g. Meeting at their office"></div><div><label>When</label><input id="lw" type="datetime-local"></div></div>
-   <button class="btn gold" id="lsave" style="margin-top:12px">Save contact</button></div>
+   <button class="btn gold" id="lsave" style="margin-top:12px">Save contact</button> <button class="btn ghost" id="lnextk" style="margin-top:12px">Save and open next in queue</button></div>
   <div class="box"><b>Payments from this company</b>${pay.map(p=>`<div class="hist" style="margin-top:8px"><b>${money(p.amount)}</b> · ${esc(L.purpose[p.purpose])} <span class="pill ${p.status==="verified"?"g":"y"}">${esc(p.status==="claimed"?"to verify":p.status)}</span><div class="sub">${fmtD(p.paid_on)} · ${esc(p.method)}${p.reference?" · ref "+esc(p.reference):""}</div>${isMgr()&&p.status==="claimed"?`<button class="btn sm ghost" data-ver="${p.id}" style="margin-top:4px">Mark verified</button>`:""}</div>`).join("")||`<div class="sub">None recorded.</div>`}
    <div class="grid3" style="margin-top:10px"><div><label>For</label><select id="pp">${opts({agency_fee:L.purpose.agency_fee,psychometric:L.purpose.psychometric,hr_support:L.purpose.hr_support,leasing:L.purpose.leasing,other:"Other"},"agency_fee")}</select></div><div><label>Amount (US$)</label><input id="pa" type="number" min="1" step="0.01"></div><div><label>Reference</label><input id="pr"></div></div>
    <button class="btn sm" id="psave" style="margin-top:10px">Record payment</button></div>
@@ -447,12 +461,13 @@ async function openComp(id){
     if(!o.name)throw new Error("The company needs a name.");
     o.services=$$("#c_svc input:checked").map(i=>i.value);o.deal_value=$("#c_deal_value").value===""?null:Number($("#c_deal_value").value);o.contract_signed_on=$("#c_contract_signed_on").value||null;o.assigned_to=$("#c_assigned_to").value||null;return o};
   $("#ksave").onclick=e=>busy(e.target,async()=>{await upd(details());toast("Company saved.");openComp(id)});
-  $("#lsave").onclick=e=>busy(e.target,async()=>{const o=details(),when=$("#lw").value?new Date($("#lw").value).toISOString():null,na=$("#la").value.trim()||null,out=$("#lo").value;
+  const logK=async next=>{const o=details(),when=$("#lw").value?new Date($("#lw").value).toISOString():null,na=$("#la").value.trim()||null,out=$("#lo").value;
     let stage=$("#ls").value;if(stage===k.stage){const auto={"Meeting booked":"meeting","Meeting held":"meeting","Proposal sent":"proposal","Contract sent":"negotiation","Contract signed":"signed","Declined":"lost"}[out];if(auto)stage=auto;else if(k.stage==="new")stage="contacted"}
     if(stage==="signed"&&!o.contract_signed_on)o.contract_signed_on=new Date(Date.now()+7200e3).toISOString().slice(0,10);
     const a=ck(await sb.from("crm_activities").insert({kind:$("#lk").value,track:k.track,company_id:id,outcome:out,topics:$$("#lt input:checked").map(i=>i.value),summary:$("#ln").value.trim()||null,next_action:na,next_action_at:when,created_by:S.me.user_id,created_by_name:S.me.full_name}).select().single());
     await upd(Object.assign(o,{stage,next_action:when?na||"Follow up":null,next_action_at:when,last_contact_at:new Date().toISOString(),attempts:(k.attempts||0)+1,assigned_to:o.assigned_to||S.me.user_id}));
-    S.acts.unshift(a);toast("Contact saved.");openComp(id)});
+    S.acts.unshift(a);toast("Contact saved.");if(next){const q=compQueue(k.track,id);if(q.length)return openComp(q[0].id);toast("Saved. Nothing else is in your queue.")}openComp(id)};
+  $("#lsave").onclick=e=>busy(e.target,()=>logK(false));$("#lnextk").onclick=e=>busy(e.target,()=>logK(true));
   $("#psave").onclick=e=>busy(e.target,async()=>{const amt=Number($("#pa").value);if(!(amt>0))throw new Error("Enter the amount paid.");
     ck(await sb.from("crm_payments").insert({company_id:id,purpose:$("#pp").value,amount:amt,method:"bank",reference:$("#pr").value.trim()||null,status:"claimed",created_by:S.me.user_id,created_by_name:S.me.full_name}));toast("Payment recorded for verification.");openComp(id)});
   $$("[data-ver]").forEach(b=>b.onclick=()=>busy(b,async()=>{ck(await sb.from("crm_payments").update({status:"verified",verified_by:S.me.user_id}).eq("id",b.dataset.ver));toast("Payment verified.");openComp(id)}));
@@ -473,7 +488,7 @@ function vIntl(){
   ${S.itab==="partners"?compsHtml("international"):`
   <div class="tiles"><div class="tile"><b>${base.filter(c=>act.includes(c.intl_stage)).length}</b><span>Active cases</span></div><div class="tile"><b>${money(paid)}</b><span>Fees recorded as paid</span></div><div class="tile"><b>${money(dueAmt)}</b><span>Balance outstanding</span></div>
    <div class="tile"><b>${cnt("interview")+cnt("offer")}</b><span>At interview or offer</span></div><div class="tile"><b>${cnt("visa")+cnt("ticket")}</b><span>Visa or air ticket</span></div><div class="tile"><b>${cnt("deployed")}</b><span>In new country</span></div></div>
-  <div class="bar"><div class="grow"><label for="xq">Search name, phone, country</label><input id="xq" value="${esc(f.q)}"></div>
+  <div class="bar"><div><button class="btn gold" id="nextx">Contact next case</button></div><div class="grow"><label for="xq">Search name, phone, country</label><input id="xq" value="${esc(f.q)}"></div>
    <div><label for="xst">Stage</label><select id="xst">${opts(Object.assign({active:"All active cases",interested:"Ticked work abroad, no case yet",nz:"Sent the New Zealand email, no case yet"},Object.fromEntries(Object.entries(L.istage).filter(e=>e[0]!=="none"))),f.stage,"All cases")}</select></div></div>
   <div class="tw"><table><thead><tr><th>Candidate</th><th>Phone</th><th>Stage</th><th>Country</th><th>Paid</th><th>Balance</th><th>Applications</th><th>Furthest status</th></tr></thead><tbody>
   ${rows.map(c=>`<tr class="row" data-id="${c.id}"><td><b>${esc(c.full_name)}</b><div class="sub">${esc(c.headline||"")}</div></td><td class="n">${esc(c.phone||"—")}</td>
@@ -484,9 +499,9 @@ function vIntl(){
   $$("[data-tab]",M()).forEach(c=>c.onclick=()=>{S.itab=c.dataset.tab;vIntl()});
   if(S.itab==="partners")return bindComps("international",vIntl);
   $("#xq").oninput=e=>{f.q=e.target.value;clearTimeout(vIntl.t);vIntl.t=setTimeout(()=>{f.page=0;vIntl();const i=$("#xq");i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)};
-  $("#xst").onchange=e=>{f.stage=e.target.value;f.page=0;vIntl()};
+  $("#xst").onchange=e=>{f.stage=e.target.value;f.page=0;vIntl()};$("#nextx").onclick=()=>nextCase();
   $$("[data-pg]",M()).forEach(b=>b.onclick=()=>{f.page+=+b.dataset.pg;vIntl();scrollTo(0,0)});
-  $$("tr.row",M()).forEach(r=>r.onclick=()=>openCand(r.dataset.id));
+  $$("tr.row",M()).forEach(r=>r.onclick=()=>openCand(r.dataset.id,"intl"));
 }
 
 /* ---------- daily report ---------- */
@@ -516,19 +531,23 @@ async function vReport(){
 function vTeam(){
   if(!isMgr()){location.hash="#today";return}
   const un=S.cands.filter(c=>!c.assigned_to&&c.call_status==="not_called"&&c.issue_count>0&&c.phone).length;
+  const uk=t=>S.comps.filter(k=>k.track===t&&!k.assigned_to&&!CLOSED.includes(k.stage)).length,ux=S.cands.filter(c=>ACT.includes(c.intl_stage)&&!c.assigned_to).length;
   M().innerHTML=`<h2>Team</h2><p class="sub">New staff first create their own login on the sign-in screen. Then add their email here.</p>
   <div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Candidates assigned</th><th>Access</th></tr></thead><tbody>
   ${S.team.map(t=>`<tr><td><b>${esc(t.full_name)}</b></td><td>${esc(t.email)}</td><td>${esc(t.role)}</td><td class="n">${S.cands.filter(c=>c.assigned_to===t.user_id).length}</td>
    <td>${t.user_id===S.me.user_id?`<span class="pill g">You</span>`:`<button class="btn sm ${t.active?"bad":"ghost"}" data-tg="${t.user_id}">${t.active?"Remove access":"Restore access"}</button>`}</td></tr>`).join("")}</tbody></table></div>
   <h3>Add a team member</h3><div class="card"><div class="grid3"><div><label>Their login email</label><input id="te" type="email"></div><div><label>Full name</label><input id="tn"></div><div><label>Role</label><select id="tr">${opts({agent:"Agent (calls and data capture)",manager:"Manager (also approves, verifies payments, manages team)"},"agent")}</select></div></div>
    <button class="btn" id="tadd" style="margin-top:10px">Add to team</button></div>
-  <h3>Share out the call queue</h3><div class="card"><p class="sub" style="margin-top:0">${un.toLocaleString()} candidates with gaps and a phone number are not yet called or assigned.</p>
-   <div class="grid3"><div><label>Give</label><input id="an" type="number" min="1" max="500" value="50"></div><div><label>candidates to</label><select id="au">${opts(Object.fromEntries(S.team.filter(t=>t.active).map(t=>[t.user_id,t.full_name])),"")}</select></div><div style="align-self:end"><button class="btn" id="asg">Assign</button></div></div></div>`;
+  <h3>Share out the work</h3><div class="card"><p class="sub" style="margin-top:0">Not yet assigned: ${un.toLocaleString()} candidates to call · ${uk("local")} local employers · ${ux} international cases · ${uk("international")} partner companies abroad. Each person's "next" button opens their own records first, then unassigned ones, never someone else's.</p>
+   <div class="grid3"><div><label>Give</label><input id="an" type="number" min="1" max="500" value="50"></div><div><label>from this list</label><select id="al">${opts({cand:"Local candidates to call",local:"Local employers",cases:"International cases",international:"Partner companies abroad"},"cand")}</select></div><div><label>to</label><select id="au">${opts(Object.fromEntries(S.team.filter(t=>t.active).map(t=>[t.user_id,t.full_name])),"")}</select></div></div><button class="btn" id="asg" style="margin-top:10px">Assign</button></div>`;
   $("#tadd").onclick=e=>busy(e.target,async()=>{ck(await sb.rpc("crm_add_member",{p_email:$("#te").value,p_name:$("#tn").value,p_role:$("#tr").value}));S.team=ck(await sb.from("crm_team").select("*").order("full_name"));toast("Team member added.");vTeam()});
   $$("[data-tg]").forEach(b=>b.onclick=()=>busy(b,async()=>{const t=S.team.find(x=>x.user_id===b.dataset.tg);ck(await sb.from("crm_team").update({active:!t.active}).eq("user_id",t.user_id));t.active=!t.active;toast("Access updated.");vTeam()}));
-  $("#asg").onclick=e=>busy(e.target,async()=>{const n=Math.min(500,Math.max(1,+$("#an").value||0)),u=$("#au").value;
-    const pick=candList({q:"",call:"queue",stage:"",gaps:"gaps",mine:"none"}).filter(c=>c.call_status==="not_called").slice(0,n);if(!pick.length)throw new Error("No unassigned candidates left in the queue.");
-    ck(await sb.from("crm_candidate_status").upsert(pick.map(c=>({candidate_id:c.id,assigned_to:u,updated_by:S.me.user_id})),{onConflict:"candidate_id"}));pick.forEach(c=>c.assigned_to=u);toast(pick.length+" candidates assigned to "+tname(u)+".");vTeam()});
+  $("#asg").onclick=e=>busy(e.target,async()=>{const n=Math.min(500,Math.max(1,+$("#an").value||0)),u=$("#au").value,l=$("#al").value;let pick;
+    if(l==="cand"||l==="cases"){pick=(l==="cand"?candList({q:"",call:"queue",stage:"",gaps:"gaps",mine:"none"}).filter(c=>c.call_status==="not_called"):S.cands.filter(c=>ACT.includes(c.intl_stage)&&!c.assigned_to)).slice(0,n);if(!pick.length)throw new Error("Nothing unassigned is left on that list.");
+      ck(await sb.from("crm_candidate_status").upsert(pick.map(c=>({candidate_id:c.id,assigned_to:u,updated_by:S.me.user_id})),{onConflict:"candidate_id"}))}
+    else{pick=S.comps.filter(k=>k.track===l&&!k.assigned_to&&!CLOSED.includes(k.stage)).sort((a,b)=>hasC(b)-hasC(a)||(b.open_jobs-a.open_jobs)||a.name.localeCompare(b.name)).slice(0,n);if(!pick.length)throw new Error("Nothing unassigned is left on that list.");
+      for(let i=0;i<pick.length;i+=100)ck(await sb.from("crm_companies").update({assigned_to:u,updated_at:new Date().toISOString()}).in("id",pick.slice(i,i+100).map(k=>k.id)))}
+    pick.forEach(x=>x.assigned_to=u);toast(pick.length+" records assigned to "+tname(u)+".");vTeam()});
 }
 
 /* ---------- boot ---------- */
