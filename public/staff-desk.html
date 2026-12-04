@@ -26,11 +26,15 @@ label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px;font-weig
 .btn.ghost{background:#fff;color:var(--navy);border-color:var(--line)}
 .btn.sm{padding:4px 9px;font-size:12px}
 .btn.bad{background:#fff;color:var(--bad);border-color:#e6c4c1}
-header.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 16px;position:sticky;top:0;z-index:20;border-bottom:3px solid var(--gold)}
+header.top{background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:8px 16px;position:sticky;top:0;z-index:45;border-bottom:3px solid var(--gold)}
 header.top .logo{background:#fff;border-radius:8px;padding:5px 9px;display:flex}
 header.top .logo img{height:30px;display:block}
 header.top .ttl{font-weight:700;letter-spacing:.04em;font-size:13px;text-transform:uppercase;color:var(--gold)}
 nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+.gs{position:relative;min-width:150px;flex:0 1 200px}.gs input{border:0;border-radius:8px;padding:7px 10px}
+#gsr{position:absolute;top:calc(100% + 6px);right:0;left:0;min-width:320px;background:#fff;color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:10px;box-shadow:0 14px 40px rgba(11,37,89,.28);max-height:70vh;overflow-y:auto;display:none;z-index:30}
+#gsr.open{display:block}#gsr .gh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:8px 12px 2px;font-weight:700}
+#gsr button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--line)}#gsr button:hover,#gsr button:focus{background:var(--gold2)}
 nav a{color:#dbe2f3;text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:600;white-space:nowrap}
 nav a.on{background:var(--gold);color:#1d1603}
 .who{font-size:12px;text-align:right;white-space:nowrap}.who b{display:block;font-size:13px}
@@ -89,7 +93,7 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAggAAAB9CAYAAADHjJs4AA
 const SB_URL="https://xeuafcjwqugumehjahnv.supabase.co";
 const SB_KEY="sb_publishable_LdO-ArEWQtJmEVJJ60iVyA_OM5flJ6e";
 let sb=null;
-const S={qctx:"local",me:null,team:[],cands:[],comps:[],acts:[],workshops:[],reports:[],view:"today",
+const S={qctx:"local",hist:[],recent:[],me:null,team:[],cands:[],comps:[],acts:[],workshops:[],reports:[],view:"today",
   cf:{q:"",call:"queue",stage:"",gaps:"gaps",mine:"all",page:0},
   kf:{local:{q:"",stage:"",hire:"",page:0},international:{q:"",stage:"",hire:"",page:0}},
   xf:{q:"",stage:"active",page:0},itab:"cases",rdate:null};
@@ -166,10 +170,10 @@ async function start(){
   if(!r.data||!r.data.active)return pendingScreen(session.user.email);
   S.me=r.data;document.body.className="";
   $("#app").innerHTML=`<header class="top"><span class="logo"><img alt="Tigermax Jobs" src="${LOGO}"></span><span class="ttl">Staff Desk</span>
-   <nav id="nav"></nav><div class="who"><b>${esc(S.me.full_name)}</b>${esc(S.me.role)} · <a id="so">Sign out</a></div></header><main id="main"><div class="empty">Loading the databases…</div></main>`;
+   <nav id="nav"></nav><div class="gs"><input id="gs" type="search" autocomplete="off" placeholder="Find name or phone" aria-label="Find a candidate or company"><div id="gsr"></div></div><div class="who"><b>${esc(S.me.full_name)}</b>${esc(S.me.role)} · <a id="so">Sign out</a></div></header><main id="main"><div class="empty">Loading the databases…</div></main>`;
   $("#so").onclick=async()=>{await sb.auth.signOut({scope:"local"});location.hash="";authScreen("in")};
   try{await loadAll()}catch(e){$("#main").innerHTML=`<div class="card"><b>Could not load the data.</b><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Try again</button></div>`;return}
-  window.onhashchange=route;route();
+  window.onhashchange=route;route();bindSearch();
 }
 async function page(table,order,sel="*"){let out=[],from=0;for(;;){const d=ck(await sb.from(table).select(sel).order(order).order("id").range(from,from+999));out=out.concat(d);if(d.length<1000)break;from+=1000}return out}
 async function loadAll(){
@@ -179,7 +183,8 @@ async function loadAll(){
     sb.from("workshops").select("title,price_usd,delivery,venue,starts_on").eq("published",true).then(ck)]);
   S.team=team;S.cands=cands;S.comps=comps;S.workshops=ws;await loadActs();
 }
-async function loadActs(){S.acts=ck(await sb.from("crm_activities").select("id,kind,track,outcome,candidate_id,company_id,created_by,created_at").gte("created_at",dayStart().toISOString()).order("created_at",{ascending:false}).limit(2000))}
+async function loadActs(){S.acts=ck(await sb.from("crm_activities").select("id,kind,track,outcome,candidate_id,company_id,created_by,created_at").gte("created_at",dayStart().toISOString()).order("created_at",{ascending:false}).limit(2000));
+  S.recent=ck(await sb.from("crm_activities").select("id,kind,track,outcome,candidate_id,company_id,created_by,created_at").eq("created_by",S.me.user_id).order("created_at",{ascending:false}).limit(80))}
 
 /* ---------- routing ---------- */
 const VIEWS=[["today","Today"],["candidates","Candidates (local)"],["companies","Employers (local)"],["international","International"],["report","Daily report"],["team","Team"]];
@@ -190,6 +195,29 @@ function route(){
 }
 const M=()=>$("#main");
 
+/* ---------- find anyone, recent contacts, previous ---------- */
+const dig=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("263"))d=d.slice(3);return d.replace(/^0+/,"")};
+function findAll(raw){const q=raw.trim().toLowerCase();if(q.length<2)return null;const qd=dig(q),byNum=qd.length>=4&&/^[\d\s+()-]+$/.test(q);
+  const hit=(txt,phone)=>byNum?dig(phone).includes(qd):txt.toLowerCase().includes(q);
+  return {c:S.cands.filter(c=>hit((c.full_name||"")+" "+(c.email||"")+" "+(c.headline||""),c.phone)).slice(0,10),
+          k:S.comps.filter(k=>hit((k.name||"")+" "+(k.email||"")+" "+(k.contact_name||""),k.phone)).slice(0,10)}}
+function bindSearch(){const i=$("#gs"),r=$("#gsr");if(!i)return;let t;
+  const show=()=>{const f=findAll(i.value);if(!f){r.classList.remove("open");return}
+    r.innerHTML=(f.c.length?`<div class="gh">Candidates</div>`+f.c.map(c=>`<button data-c="${c.id}"><b>${esc(c.full_name)}</b> <span class="sub">${esc(c.phone||"")}${c.intl_stage!=="none"?" · international: "+esc(L.istage[c.intl_stage]):""}</span><div class="sub">${esc(c.headline||"")}${c.last_contact_at?" · last contact "+fmtD(c.last_contact_at):""}</div></button>`).join(""):"")
+      +(f.k.length?`<div class="gh">Companies</div>`+f.k.map(k=>`<button data-k="${k.id}"><b>${esc(k.name)}</b> <span class="sub">${k.track==="local"?"Local employer":"Abroad"} · ${esc(L.kstage[k.stage])}</span><div class="sub">${esc(k.contact_name||"")} ${esc(k.phone||"")} ${esc(k.email||"")}</div></button>`).join(""):"")
+      ||`<div class="empty">Nobody found. Check the spelling, or try the phone number.</div>`;
+    r.classList.add("open");
+    $$("[data-c]",r).forEach(b=>b.onclick=()=>{r.classList.remove("open");i.value="";openCand(b.dataset.c)});
+    $$("[data-k]",r).forEach(b=>b.onclick=()=>{r.classList.remove("open");i.value="";openComp(b.dataset.k)})};
+  i.oninput=()=>{clearTimeout(t);t=setTimeout(show,200)};i.onfocus=show;
+  document.addEventListener("click",e=>{if(!e.target.closest(".gs"))r.classList.remove("open")});
+  i.addEventListener("keydown",e=>{if(e.key==="Escape"){r.classList.remove("open");i.blur()}})}
+function addAct(a){S.acts.unshift(a);S.recent.unshift(a)}
+function recents(n){const seen=new Set(),out=[];for(const a of S.recent){const key=a.candidate_id?"c"+a.candidate_id:"k"+a.company_id;if(seen.has(key))continue;seen.add(key);
+    const x=a.candidate_id?S.cands.find(c=>c.id===a.candidate_id):S.comps.find(k=>k.id===a.company_id);if(x)out.push({a,x,t:a.candidate_id?"c":"k"});if(out.length>=n)break}return out}
+function track(t,id){const h=S.hist,l=h[h.length-1];if(!l||l.t!==t||l.id!==id)h.push({t,id});if(h.length>40)h.shift()}
+function goPrev(){const h=S.hist;if(h.length<2)return;h.pop();const p=h[h.length-1];p.t==="c"?openCand(p.id):openComp(p.id)}
+const prevBtn=()=>S.hist.length>1?`<button class="btn ghost sm" id="dprev">Previous record</button> `:"";
 /* ---------- queues ---------- */
 const ACT=["enquiry","registered","documents","applying","interview","offer","visa","ticket"],CLOSED=["signed","lost","not_now"];
 const mine=x=>!x.assigned_to||x.assigned_to===S.me.user_id;
@@ -224,6 +252,8 @@ function vToday(){
   <div class="bar"><button class="btn gold" id="cn">Call next candidate</button><button class="btn" id="kn">Contact next employer</button><button class="btn" id="xn">Contact next international case</button><button class="btn" id="pn">Contact next partner abroad</button></div>
   <h3>Follow-ups due today or overdue</h3>
   <div class="tw">${dc.length+dk.length?`<table><thead><tr><th>Who</th><th>Action</th><th>When</th></tr></thead><tbody>${dc.map(x=>li(x,"c")).join("")}${dk.map(x=>li(x,"k")).join("")}</tbody></table>`:`<div class="empty">No follow-ups due. Set a next action when you log a call and it shows here on the day.</div>`}</div>
+  <h3>People and companies I contacted recently</h3>
+  <div class="tw">${recents(12).length?`<table><thead><tr><th>Who</th><th>Last contact</th><th>When</th></tr></thead><tbody>${recents(12).map(r=>`<tr class="row" data-k="${r.t}" data-id="${r.x.id}"><td><b>${esc(r.x.full_name||r.x.name)}</b><div class="sub">${r.t==="c"?"Candidate":"Company"} · ${esc(r.x.phone||"")}</div></td><td>${esc(L.kind[r.a.kind]||r.a.kind)}${r.a.outcome?" · "+esc(r.a.outcome):""}</td><td class="n">${fmtDT(r.a.created_at)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nothing yet. Each contact you save shows here, so you can get back to someone who calls back.</div>`}</div>
   <h3>Team scoreboard today</h3>
   <div class="tw"><table><thead><tr><th>Staff</th><th>Calls</th><th>Reached</th><th>Emails</th><th>WhatsApp/SMS</th><th>Meetings</th><th>Candidate contacts</th><th>Company contacts</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   $("#cn").onclick=()=>{const q=candQueue();q.length?openCand(q[0].id,"local"):toast("The call queue is empty.")};
@@ -275,7 +305,7 @@ function vCands(){
   $$("tr.row",M()).forEach(r=>r.onclick=()=>openCand(r.dataset.id,"local"));
   $("#addc").onclick=addCandForm;
 }
-function openDrawer(html){const d=$("#drawer");d.innerHTML=html;d.classList.add("open");$("#shade").classList.add("open");d.scrollTop=0}
+function openDrawer(html){const d=$("#drawer");d.innerHTML=html;const hd=$("header.top");d.style.top=(hd?hd.offsetHeight:0)+"px";const pb=$("#dprev",d);if(pb)pb.onclick=goPrev;d.classList.add("open");$("#shade").classList.add("open");d.scrollTop=0}
 function closeDrawer(){$("#drawer").classList.remove("open");$("#shade").classList.remove("open");route()}
 $("#shade").onclick=closeDrawer;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#drawer").classList.contains("open"))closeDrawer()});
@@ -294,7 +324,7 @@ function addCandForm(){
     const row=ck(await sb.from("crm_candidates_v").select("*").eq("id",id).single());S.cands.push(row);toast("Candidate added.");openCand(id)});
 }
 async function openCand(id,ctx){if(ctx)S.qctx=ctx;
-  const c=S.cands.find(x=>x.id===id);if(!c)return;
+  const c=S.cands.find(x=>x.id===id);if(!c)return;track("c",id);
   openDrawer(`<div class="dh"><h2>${esc(c.full_name)}</h2><button class="btn ghost sm" id="dx">Close</button></div><div class="empty">Loading record…</div>`);
   $("#dx").onclick=closeDrawer;
   let d,apps,st,acts,inv,ia,pay;
@@ -311,7 +341,7 @@ async function openCand(id,ctx){if(ctx)S.qctx=ctx;
   const issues=Array.isArray(d.issues)?d.issues:[],ga=st.gap_answers||{},w=wa(c.phone),first=(c.full_name||"").split(" ")[0];
   const paid=pay.filter(p=>p.purpose==="offshore_admin"&&p.status!=="refunded").reduce((s,p)=>s+Number(p.amount),0);
   const wsList=S.workshops.map(x=>`${x.title} (${Number(x.price_usd)?money(x.price_usd):"free"}, ${x.delivery==="online"?"online":x.venue})`);
-  openDrawer(`<div class="dh"><div><h2>${esc(c.full_name)}</h2><div class="sub">${esc(c.headline||"")}${c.location?" · "+esc(c.location):""}</div></div><button class="btn ghost sm" id="dx">Close</button></div>
+  openDrawer(`<div class="dh"><div><h2>${esc(c.full_name)}</h2><div class="sub">${esc(c.headline||"")}${c.location?" · "+esc(c.location):""}</div></div><div style="white-space:nowrap">${prevBtn()}<button class="btn ghost sm" id="dx">Close</button></div></div>
   <div class="box" style="margin-top:10px"><div class="grid2"><div><label>Phone</label><b style="font-size:17px">${esc(c.phone||"No number")}</b>
     ${c.phone?`<div style="margin-top:4px"><a class="lnk" href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">Call</a>${w?` · <a class="lnk" target="_blank" rel="noopener" href="https://wa.me/${w}">WhatsApp</a>`:""}</div>`:""}</div>
     <div><label>Email</label>${esc(c.email||"—")}<div class="sub">Passport: ${esc(c.has_passport||"unknown")} · ${(c.modes||[]).map(esc).join(", ")}</div></div></div></div>
@@ -371,7 +401,7 @@ async function openCand(id,ctx){if(ctx)S.qctx=ctx;
     let cs=st.call_status;if(S.qctx==="intl"){if(out==="Do not call"||out==="Wrong number")cs=cmap[out]}else if(kind==="call"&&cmap[out])cs=cmap[out];else if(out==="Reached"||out==="Do not call"||out==="Call back requested")cs=cmap[out];
     const a=ck(await sb.from("crm_activities").insert({kind,track:S.qctx==="intl"||(st.intl_stage!=="none"&&topics.includes("Working abroad"))?"international":"local",candidate_id:id,outcome:out,topics,summary:$("#ln").value.trim()||null,next_action:na,next_action_at:when,created_by:S.me.user_id,created_by_name:S.me.full_name}).select().single());
     await saveStatus({call_status:cs,local_stage:$("#ls").value,gap_answers:gaps,next_action:when?na||"Follow up":null,next_action_at:when,assigned_to:$("#lu").value||null,last_contact_at:new Date().toISOString(),attempts:(st.attempts||0)+(kind==="note"?0:1)});
-    S.acts.unshift(a);toast("Contact saved.");
+    addAct(a);toast("Contact saved.");
     if(next){const q=S.qctx==="intl"?caseQueue(id):candQueue(id);if(q.length)return openCand(q[0].id);toast("Saved. The queue is empty.")}
     openCand(id)};
   $("#lsave").onclick=e=>busy(e.target,()=>logIt(false));$("#lnext").onclick=e=>busy(e.target,()=>logIt(true));
@@ -429,11 +459,11 @@ function vComps(track){
   bindComps(track,()=>vComps(track));
 }
 async function openComp(id){
-  const k=S.comps.find(x=>x.id===id);if(!k)return;const intl=k.track==="international";
+  const k=S.comps.find(x=>x.id===id);if(!k)return;track("k",id);const intl=k.track==="international";
   let acts=[],pay=[];
   try{[acts,pay]=await Promise.all([sb.from("crm_activities").select("*").eq("company_id",id).order("created_at",{ascending:false}).limit(40).then(ck),sb.from("crm_payments").select("*").eq("company_id",id).order("paid_on",{ascending:false}).then(ck)])}catch(e){toast(e.message,true)}
   const svc=intl?L.svcI:L.svcL,safe=k.advert_url&&/^https:\/\//.test(k.advert_url);
-  openDrawer(`<div class="dh"><div><h2>${esc(k.name)}</h2><div class="sub">${intl?"International partner":"Local employer"} · ${k.open_jobs} open of ${k.total_jobs} adverts${k.last_advert?" · last advert "+fmtD(k.last_advert):""}</div></div><button class="btn ghost sm" id="dx">Close</button></div>
+  openDrawer(`<div class="dh"><div><h2>${esc(k.name)}</h2><div class="sub">${intl?"International partner":"Local employer"} · ${k.open_jobs} open of ${k.total_jobs} adverts${k.last_advert?" · last advert "+fmtD(k.last_advert):""}</div></div><div style="white-space:nowrap">${prevBtn()}<button class="btn ghost sm" id="dx">Close</button></div></div>
   ${(k.sample_roles||[]).length?`<p class="sub">Roles advertised: ${k.sample_roles.map(esc).join(" · ")}</p>`:""}${safe?`<p><a class="lnk" target="_blank" rel="noopener" href="${esc(k.advert_url)}">Open their advert</a></p>`:""}
   ${k.phone||k.email?`<div class="box"><b style="font-size:16px">${esc(k.phone||"")}</b> ${k.phone?`<a class="lnk" href="tel:${esc(String(k.phone).replace(/[^\d+]/g,""))}">Call</a>`:""} ${k.email?`<div>${esc(k.email)} <a class="lnk" href="mailto:${esc(k.email)}">Email</a></div>`:""}<div class="sub">Contact details came from the advert. Confirm the right person when you call.</div></div>`:""}
   <h3>Company details</h3><div class="box"><div class="grid2"><div><label>Company name</label><input id="c_name" value="${esc(k.name)}"></div><div><label>${intl?"Country":"Sector"}</label><input id="${intl?"c_country":"c_sector"}" value="${esc(intl?k.country||"":k.sector||"")}"></div>
@@ -466,7 +496,7 @@ async function openComp(id){
     if(stage==="signed"&&!o.contract_signed_on)o.contract_signed_on=new Date(Date.now()+7200e3).toISOString().slice(0,10);
     const a=ck(await sb.from("crm_activities").insert({kind:$("#lk").value,track:k.track,company_id:id,outcome:out,topics:$$("#lt input:checked").map(i=>i.value),summary:$("#ln").value.trim()||null,next_action:na,next_action_at:when,created_by:S.me.user_id,created_by_name:S.me.full_name}).select().single());
     await upd(Object.assign(o,{stage,next_action:when?na||"Follow up":null,next_action_at:when,last_contact_at:new Date().toISOString(),attempts:(k.attempts||0)+1,assigned_to:o.assigned_to||S.me.user_id}));
-    S.acts.unshift(a);toast("Contact saved.");if(next){const q=compQueue(k.track,id);if(q.length)return openComp(q[0].id);toast("Saved. Nothing else is in your queue.")}openComp(id)};
+    addAct(a);toast("Contact saved.");if(next){const q=compQueue(k.track,id);if(q.length)return openComp(q[0].id);toast("Saved. Nothing else is in your queue.")}openComp(id)};
   $("#lsave").onclick=e=>busy(e.target,()=>logK(false));$("#lnextk").onclick=e=>busy(e.target,()=>logK(true));
   $("#psave").onclick=e=>busy(e.target,async()=>{const amt=Number($("#pa").value);if(!(amt>0))throw new Error("Enter the amount paid.");
     ck(await sb.from("crm_payments").insert({company_id:id,purpose:$("#pp").value,amount:amt,method:"bank",reference:$("#pr").value.trim()||null,status:"claimed",created_by:S.me.user_id,created_by_name:S.me.full_name}));toast("Payment recorded for verification.");openComp(id)});
