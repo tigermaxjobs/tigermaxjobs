@@ -385,14 +385,14 @@ function histHtml(a){return `<div class="hist"><b>${esc(L.kind[a.kind]||a.kind)}
 /* ---------- companies ---------- */
 function compList(track){const f=S.kf[track],q=f.q.trim().toLowerCase();
   return S.comps.filter(k=>k.track===track&&(!q||((k.name||"")+" "+(k.sector||"")+" "+(k.country||"")+" "+(k.contact_name||"")+" "+(k.sample_roles||[]).join(" ")).toLowerCase().includes(q))
-    &&(!f.stage||k.stage===f.stage)&&(!f.hire||(f.hire==="open"?k.open_jobs>0:f.hire==="expired"?k.open_jobs===0&&k.total_jobs>0:f.hire==="contact"?(k.phone||k.email):true)))
+    &&(!f.stage||k.stage===f.stage)&&(!f.hire||(f.hire==="open"?k.open_jobs>0:f.hire==="expired"?k.open_jobs===0&&k.total_jobs>0:f.hire==="contact"?(k.phone||k.email):f.hire==="research"?/^Research/.test(k.source||""):f.hire==="mandate"?(k.services||[]).includes("Workforce mandate"):true)))
    .sort((a,b)=>(b.open_jobs-a.open_jobs)||(b.total_jobs-a.total_jobs)||a.name.localeCompare(b.name))}
 function compsHtml(track){
   const f=S.kf[track],all=S.comps.filter(k=>k.track===track),list=compList(track),rows=list.slice(f.page*PAGE,f.page*PAGE+PAGE);
   const cnt=s=>all.filter(k=>k.stage===s).length;
   return `<div class="chips" style="margin:10px 0"><span class="chip ${f.stage===""?"on":""}" data-st="">All<i>${all.length}</i></span>${Object.entries(L.kstage).map(([k,v])=>`<span class="chip ${f.stage===k?"on":""}" data-st="${k}">${esc(v)}<i>${cnt(k)}</i></span>`).join("")}</div>
   <div class="bar"><div class="grow"><label for="kq">Search company, sector, role</label><input id="kq" value="${esc(f.q)}"></div>
-   <div><label for="kh">Show</label><select id="kh">${opts({open:"Hiring now",expired:"Adverts expired",contact:"Has phone or email"},f.hire,"All companies")}</select></div>
+   <div><label for="kh">Show</label><select id="kh">${opts(Object.assign({open:"Hiring now",expired:"Adverts expired",contact:"Has phone or email"},track==="international"?{research:"Approved to hire foreign workers (research)",mandate:"Mandate prospects"}:{}),f.hire,"All companies")}</select></div>
    <div><button class="btn ghost" id="addk">Add company</button></div></div>
   <div class="tw"><table><thead><tr><th>Company</th><th>${track==="local"?"Sector":"Country"}</th><th>Open jobs</th><th>Contact</th><th>Stage</th><th>Pitching</th><th>Next action</th></tr></thead><tbody>
   ${rows.map(k=>`<tr class="row" data-id="${k.id}"><td><b>${esc(k.name)}</b><div class="sub">${(k.sample_roles||[]).slice(0,2).map(esc).join(" · ")}</div></td>
@@ -462,9 +462,9 @@ async function openComp(id){
 function vIntl(){
   const f=S.xf,q=f.q.trim().toLowerCase(),act=["enquiry","registered","documents","applying","interview","offer","visa","ticket"];
   const base=S.cands.filter(c=>c.intl_stage!=="none"||c.intl_apps>0||Number(c.paid_offshore)>0);
-  const pool=f.stage==="interested"?S.cands.filter(c=>c.intl_stage==="none"&&(c.modes||[]).includes("offshore")):base;
+  const pool=f.stage==="interested"?S.cands.filter(c=>c.intl_stage==="none"&&(c.modes||[]).includes("offshore")):f.stage==="nz"?S.cands.filter(c=>c.intl_stage==="none"&&c.nz_invited):base;
   const list=pool.filter(c=>(!q||((c.full_name||"")+" "+(c.phone||"")+" "+(c.intl_country||"")+" "+(c.headline||"")).toLowerCase().includes(q))
-    &&(f.stage===""||f.stage==="interested"||(f.stage==="active"?act.includes(c.intl_stage):c.intl_stage===f.stage)))
+    &&(f.stage===""||f.stage==="interested"||f.stage==="nz"||(f.stage==="active"?act.includes(c.intl_stage):c.intl_stage===f.stage)))
     .sort((a,b)=>Object.keys(L.istage).indexOf(b.intl_stage)-Object.keys(L.istage).indexOf(a.intl_stage)||String(a.full_name).localeCompare(String(b.full_name)));
   const rows=list.slice(f.page*PAGE,f.page*PAGE+PAGE),cnt=s=>base.filter(c=>c.intl_stage===s).length;
   const paid=base.reduce((s,c)=>s+Number(c.paid_offshore||0),0),dueAmt=base.filter(c=>act.includes(c.intl_stage)).reduce((s,c)=>s+Math.max(0,Number(c.intl_fee_due||0)-Number(c.paid_offshore||0)),0);
@@ -474,7 +474,7 @@ function vIntl(){
   <div class="tiles"><div class="tile"><b>${base.filter(c=>act.includes(c.intl_stage)).length}</b><span>Active cases</span></div><div class="tile"><b>${money(paid)}</b><span>Fees recorded as paid</span></div><div class="tile"><b>${money(dueAmt)}</b><span>Balance outstanding</span></div>
    <div class="tile"><b>${cnt("interview")+cnt("offer")}</b><span>At interview or offer</span></div><div class="tile"><b>${cnt("visa")+cnt("ticket")}</b><span>Visa or air ticket</span></div><div class="tile"><b>${cnt("deployed")}</b><span>In new country</span></div></div>
   <div class="bar"><div class="grow"><label for="xq">Search name, phone, country</label><input id="xq" value="${esc(f.q)}"></div>
-   <div><label for="xst">Stage</label><select id="xst">${opts(Object.assign({active:"All active cases",interested:"Ticked work abroad, no case yet"},Object.fromEntries(Object.entries(L.istage).filter(e=>e[0]!=="none"))),f.stage,"All cases")}</select></div></div>
+   <div><label for="xst">Stage</label><select id="xst">${opts(Object.assign({active:"All active cases",interested:"Ticked work abroad, no case yet",nz:"Sent the New Zealand email, no case yet"},Object.fromEntries(Object.entries(L.istage).filter(e=>e[0]!=="none"))),f.stage,"All cases")}</select></div></div>
   <div class="tw"><table><thead><tr><th>Candidate</th><th>Phone</th><th>Stage</th><th>Country</th><th>Paid</th><th>Balance</th><th>Applications</th><th>Furthest status</th></tr></thead><tbody>
   ${rows.map(c=>`<tr class="row" data-id="${c.id}"><td><b>${esc(c.full_name)}</b><div class="sub">${esc(c.headline||"")}</div></td><td class="n">${esc(c.phone||"—")}</td>
    <td><span class="pill ${["deployed","offer","visa","ticket"].includes(c.intl_stage)?"g":["rejected","withdrawn"].includes(c.intl_stage)?"r":""}">${esc(L.istage[c.intl_stage])}</span></td><td>${esc(c.intl_country||"")}</td>
