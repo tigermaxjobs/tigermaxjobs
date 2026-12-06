@@ -106,7 +106,7 @@ export const ORGANIZATION_LD = {
       telephone: '+263771331008',
       address: { '@type': 'PostalAddress', streetAddress: '4th Floor, 3 Anchor House, 54 Jason Moyo Avenue', addressLocality: 'Harare', addressCountry: 'ZW' },
       areaServed: 'Zimbabwe',
-      sameAs: ['https://www.tiktok.com/@tigermax.jobs'],
+      sameAs: ['https://www.tiktok.com/@tigermaxjobs', 'https://www.facebook.com/tigemaxjobs'],
     },
     {
       '@type': 'WebSite',
