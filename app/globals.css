@@ -416,3 +416,14 @@ dialog.confirm p { margin: 0 0 18px; color: var(--muted); }
 /* Jumps to a section (#attachment, #cv …) stop below the sticky header instead of under it. */
 html { scroll-padding-top: 72px; }
 @media (max-width: 760px) { td form button, td form .btn, .ln-row form button { min-height: 40px; } }
+
+/* ── Work abroad ────────────────────────────────────── */
+.tag.ok { background: rgba(52,199,89,.15); color: #1f8a3d; }
+.tag.stop { background: rgba(255,59,48,.12); color: #c4281f; }
+a.job.route { align-items: flex-start; }
+a.job.route .tag { margin-bottom: 4px; }
+a.job.route .go { align-self: center; }
+.finder select, .finder input:not([type=checkbox]) { width: 100%; }
+.staff-only { border-style: dashed; }
+.staff-only a { overflow-wrap: anywhere; }
+@media (max-width: 760px) { a.job.route .logo { display: none; } }

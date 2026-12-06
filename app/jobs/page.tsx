@@ -41,6 +41,8 @@ export default async function Jobs({ searchParams }: { searchParams: { mode?: st
         {Object.entries(MODES).map(([k, v]) => <Link key={k} href={href(k)} className={searchParams.mode === k ? 'on' : ''}>{v}</Link>)}
       </div>
 
+      {searchParams.mode === 'offshore' && <p className="notice">Looking beyond these adverts? <Link href="/abroad">See every work abroad route</Link>: what is open, what you need and how we support your application.</p>}
+
       {jobs.slice(0, 5).map(j => <JobCard key={j.id} j={j} />)}
       {role !== 'employer' && role !== 'staff' && <CareerAds back="/jobs" signedIn={!!user} />}
       {jobs.slice(5).map(j => <JobCard key={j.id} j={j} />)}

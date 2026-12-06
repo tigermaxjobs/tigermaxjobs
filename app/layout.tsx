@@ -38,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             <nav className="links">
               <Link href="/jobs">Jobs</Link>
+              <Link href="/abroad">Work abroad</Link>
               <Link href="/assessments" className="hide-sm">Career IQ</Link>
               <Link href="/workshops" className="hide-sm">Workshops</Link>
               <Link href="/#how" className="hide-sm">How it works</Link>
@@ -67,6 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div>
               <h4>Job seekers</h4>
               <Link href="/jobs">Browse jobs</Link>
+              <Link href="/abroad">Work abroad</Link>
               <Link href="/signup?as=candidate">Upload my CV</Link>
               <Link href="/#how">How auto-apply works</Link>
               <Link href="/assessments">Career Intelligence tests</Link>
