@@ -1,9 +1,10 @@
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { userClient } from '@/lib/supabase';
 import { dateLabel, priceLabel, isPast, isOnline, totalMinutes, type Workshop } from '@/lib/workshops';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Workshops & events — Tigermax Jobs', description: 'Events and programmes Tigermax Jobs facilitates for job seekers, employers, HR practitioners and partners in Zimbabwe.' };
+export const metadata = pageMeta({ title: 'Workshops & events — Tigermax Jobs', description: 'Events and programmes Tigermax Jobs facilitates for job seekers, employers, HR practitioners and partners in Zimbabwe.', path: '/workshops' });
 
 export default async function Workshops() {
   const { data } = await userClient().from('workshops').select('*').eq('published', true).order('starts_on');

@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser } from '@/lib/supabase';
 import { ROUTES, bySlug } from '@/lib/abroad';
+import { pageMeta } from '@/lib/seo';
 import { RouteCard, RouteTags, StaffLinks, SupportBox, fieldText, levelText, type Viewer } from '@/lib/abroad-ui';
 
 export const dynamic = 'force-dynamic';
 
 export function generateMetadata({ params }: { params: { slug: string } }) {
   const r = bySlug(params.slug);
-  return r ? { title: `${r.country}: ${r.title} — Work abroad — Tigermax Jobs`, description: r.summary } : { title: 'Work abroad — Tigermax Jobs' };
+  return r
+    ? pageMeta({ title: `${r.country}: ${r.title} — Work abroad — Tigermax Jobs`, description: r.summary, path: `/abroad/${r.slug}`, index: r.status !== 'closed' })
+    : { title: 'Work abroad — Tigermax Jobs' };
 }
 
 export default async function RoutePage({ params }: { params: { slug: string } }) {

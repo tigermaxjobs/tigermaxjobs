@@ -6,7 +6,7 @@ import SubmitButton from '@/lib/submit-button';
 import ActionForm from '@/lib/interaction/action-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Create your account — Tigermax Jobs' };
+export const metadata = { title: 'Create your account — Tigermax Jobs', robots: { index: false, follow: true } };
 
 const safe = (n?: string) => (n && n.startsWith('/') && !n.startsWith('//') ? n : '');
 

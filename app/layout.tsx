@@ -5,10 +5,17 @@ import { signOut } from './actions';
 import InteractionRoot from '@/lib/interaction/root';
 import ActionForm from '@/lib/interaction/action-form';
 import SubmitButton from '@/lib/submit-button';
+import { SITE, SITE_NAME, OG_IMAGE, ORGANIZATION_LD, ldJson } from '@/lib/seo';
 
+const TITLE = 'Tigermax Jobs — Jobs in Zimbabwe, online and abroad';
+const DESCRIPTION = 'Upload your CV once. Tigermax Jobs matches you to new jobs every day and applies on your behalf. Free to join. Recruitment agency licensed by the Ministry of Public Service, Labour and Social Welfare, Harare.';
 export const metadata = {
-  title: 'Tigermax Jobs — Jobs in Zimbabwe, online and abroad',
-  description: 'Upload your CV once. Tigermax Jobs matches you to new jobs every day and applies on your behalf. Free to join. Recruitment agency licensed by the Ministry of Public Service, Labour and Social Welfare, Harare.',
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: { title: TITLE, description: DESCRIPTION, siteName: SITE_NAME, type: 'website', locale: 'en_ZW', images: [OG_IMAGE] },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0f1f3d' };
 
@@ -26,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" />
       </head>
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ORGANIZATION_LD) }} />
         <a href="#main" className="sr-only skip">Skip to content</a>
         <InteractionRoot />
         <header className="top">
@@ -68,6 +76,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div>
               <h4>Job seekers</h4>
               <Link href="/jobs">Browse jobs</Link>
+              <Link href="/jobs/in/harare">Jobs in Harare</Link>
+              <Link href="/jobs/in/remote">Online jobs</Link>
               <Link href="/abroad">Work abroad</Link>
               <Link href="/signup?as=candidate">Upload my CV</Link>
               <Link href="/#how">How auto-apply works</Link>

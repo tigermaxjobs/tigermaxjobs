@@ -1,3 +1,4 @@
+import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { currentUser, adminClient } from '@/lib/supabase';
 import { TESTS, AREAS, PACKS, ORG_PACKS, CERTIFICATE_FEE, REASSESS_AFTER_DAYS, VALIDATION_LABEL, money, type Area } from '@/lib/assessments/catalog';
@@ -8,10 +9,11 @@ import ActionForm from '@/lib/interaction/action-form';
 import SubmitButton from '@/lib/submit-button';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {
+export const metadata = pageMeta({
   title: 'Career Intelligence & psychometric tests — Tigermax Jobs',
   description: 'Timed personality, interest, aptitude, judgement and practical tests with a free career report, Career Fulfilment Index and verifiable 5-star certificates.',
-};
+  path: '/assessments',
+});
 
 const COMPETENCIES = ['Communication', 'Numeracy', 'Digital skills', 'Teamwork', 'Problem solving', 'Customer service', 'Leadership', 'Technical / trade skill'];
 

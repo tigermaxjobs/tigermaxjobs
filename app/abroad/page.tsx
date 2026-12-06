@@ -5,12 +5,14 @@ import { FIELDS, LEVELS, REGIONS, ROUTES, filterRoutes, type Route } from '@/lib
 import { RouteCard, StaffLinks, wa } from '@/lib/abroad-ui';
 import { SearchForm } from '@/lib/interaction/action-form';
 import SubmitButton from '@/lib/submit-button';
+import { pageMeta } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
-export const metadata = {
+export const metadata = pageMeta({
   title: 'Work abroad — Tigermax Jobs',
   description: 'Legal routes to work outside your country, for African nationals: Europe, New Zealand, Australia, Canada and more. See what is open, what you need, and get application admin support from Tigermax Jobs.',
-};
+  path: '/abroad',
+});
 
 type Params = { region?: string; level?: string; field?: string; offer?: string; q?: string; status?: string };
 
