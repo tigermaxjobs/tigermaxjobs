@@ -4,23 +4,48 @@ import CareerAds from '@/lib/ads';
 import { MODES, JOB_FIELDS, JobCard, type JobRow } from '@/lib/ui';
 import { SearchForm } from '@/lib/interaction/action-form';
 import SubmitButton from '@/lib/submit-button';
+import Pager from '@/lib/pager';
+import { JOBS_PER_PAGE, pageMeta } from '@/lib/seo';
+import { BrowseLinks } from '@/lib/job-landing';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Jobs — Tigermax Jobs' };
 
-export default async function Jobs({ searchParams }: { searchParams: { mode?: string; q?: string } }) {
+type Params = { mode?: string; q?: string; page?: string };
+const pageNo = (p?: string) => Math.max(1, Math.min(500, parseInt(p || '1', 10) || 1));
+
+export function generateMetadata({ searchParams }: { searchParams: Params }) {
+  const mode = searchParams.mode && MODES[searchParams.mode] ? searchParams.mode : undefined;
+  const page = pageNo(searchParams.page);
+  const q = new URLSearchParams();
+  if (mode) q.set('mode', mode);
+  if (page > 1) q.set('page', String(page));
+  const s = q.toString();
+  const what = mode === 'remote' ? 'Online and remote jobs' : mode === 'offshore' ? 'Jobs abroad for Zimbabweans' : 'Jobs in Zimbabwe, online and abroad';
+  return pageMeta({
+    title: `${what}${page > 1 ? `, page ${page}` : ''} | Tigermax Jobs`,
+    description: 'Latest job vacancies in Zimbabwe, online and abroad, updated every morning. Upload your CV once and Tigermax Jobs matches you to new jobs and prepares your applications.',
+    path: s ? `/jobs?${s}` : '/jobs',
+    index: !searchParams.q,   // search results stay out of Google; the lists themselves are indexed
+  });
+}
+
+export default async function Jobs({ searchParams }: { searchParams: Params }) {
   const { sb, user, role } = await currentUser();
   const term = (searchParams.q || '').replace(/[%,()]/g, '').trim();
-  let q = sb.from('jobs').select(JOB_FIELDS).eq('status', 'live')
-    .order('featured', { ascending: false }).order('created_at', { ascending: false }).limit(100);
+  const page = pageNo(searchParams.page);
+  let q = sb.from('jobs').select(JOB_FIELDS, { count: 'exact' }).eq('status', 'live')
+    .order('featured', { ascending: false }).order('created_at', { ascending: false })
+    .range((page - 1) * JOBS_PER_PAGE, page * JOBS_PER_PAGE - 1);
   if (searchParams.mode && MODES[searchParams.mode]) q = q.eq('work_mode', searchParams.mode);
   if (term) q = q.or(`title.ilike.%${term}%,category.ilike.%${term}%,employer_name.ilike.%${term}%`);
-  const { data } = await q;
+  const { data, count } = await q;
   const jobs = (data || []) as JobRow[];
-  const href = (mode?: string) => {
+  const pages = Math.max(1, Math.ceil((count ?? jobs.length) / JOBS_PER_PAGE));
+  const href = (mode?: string, n = 1) => {
     const p = new URLSearchParams();
     if (mode) p.set('mode', mode);
     if (term) p.set('q', term);
+    if (n > 1) p.set('page', String(n));
     const s = p.toString();
     return s ? `/jobs?${s}` : '/jobs';
   };
@@ -53,6 +78,9 @@ export default async function Jobs({ searchParams }: { searchParams: { mode?: st
           <Link className="btn gold" href="/signup?as=candidate">Upload my CV, free</Link>
         </div>
       )}
+      <Pager page={page} pages={pages} href={n => href(searchParams.mode && MODES[searchParams.mode] ? searchParams.mode : undefined, n)} />
+
+      <BrowseLinks />
     </>
   );
 }
