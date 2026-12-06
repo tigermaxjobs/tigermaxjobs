@@ -1,3 +1,7 @@
+import { pageMeta } from '@/lib/seo';
+
+export const metadata = pageMeta({ title: 'Privacy notice — Tigermax Jobs', description: 'How Tigermax Jobs collects, uses and protects your CV and contact details under the Cyber and Data Protection Act.', path: '/privacy' });
+
 export default function Privacy() {
   return (
     <div className="card">
