@@ -4,6 +4,7 @@ import { PLANS } from '@/lib/plans';
 import { JOB_FIELDS, JobCard, type JobRow } from '@/lib/ui';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { alternates: { canonical: '/' } };
 
 const STEPS = [
   { n: '01', t: 'Upload once', d: 'Upload or type your CV, pick the kinds of jobs you want and where: Zimbabwe, online or abroad.' },
